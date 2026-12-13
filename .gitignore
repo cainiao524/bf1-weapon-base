@@ -1,0 +1,11 @@
+# Only the skill, documentation and synthetic tests belong in this repository.
+*
+!*/
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/skills/bf1-weapon-mod/SKILL.md
+!/skills/bf1-weapon-mod/agents/openai.yaml
+!/skills/bf1-weapon-mod/references/*.md
+!/skills/bf1-weapon-mod/scripts/audit_*.py
+!/tests/test_audit_*.py
