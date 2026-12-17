@@ -1,18 +1,24 @@
-# BF1 离线武器 Mod 制作技能
+# BF1 Weapon Link 前置插件与武器 Mod 制作技能
 
-`$bf1-weapon-mod` 把 BF1Offline 项目中从选槽、模型材质、动作与音效到 Frosty 交付的流程整理成可按任务调用的 Codex 技能。参考案例为 Kastov 1.1.2 与 BF4 人物 2.7.6 配套包。文档区分通用步骤、案例参数和实机反馈。
+本项目面向《战地 1》离线版，提供 Frosty Mod Manager 1.0.6.3 插件和 Codex 制作技能。已核对的数据版本为 1386013。下载包不含武器 Mod、游戏素材或 Frosty 本体。
 
-## 新增武器的前置外挂
+**[下载插件与技能合并包](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/download/weapon-link-v0.4.0/BF1-Weapon-Link-0.4.0-with-Skill.zip)** · [只下载插件](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/download/weapon-link-v0.4.0/BF1-Weapon-Link-0.4.0.zip) · [0.4.0 预发布说明与校验值](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/tag/weapon-link-v0.4.0)
 
-[BF1 Weapon Link](plugin/BF1WeaponLink/README.md) 是 Frosty Mod Manager 外挂，让每把新枪各自成为独立的小包并互相共存。编译好的 DLL 在 Releases，安装方法、登记格式和验证状态见该目录的说明。
+## 安装前置插件
 
-## 项目待办
+1. 关闭游戏和 Frosty，解压下载包。
+2. 将 `BF1WeaponLink.dll` 复制到 Frosty 的 `Plugins` 文件夹。合并包中的 DLL 位于 `1-Plugin`。保留原有的 `FsLocalizationPlugin.dll`。
+3. 启动 Frosty，用 Import Mod 导入另行取得的兼容武器 `.fbmod` 并套用。DLL 不能用 Import Mod 导入。
 
-[项目待办与验收条件](skills/bf1-weapon-mod/references/todo.md) 涵盖换弹卡笋动画、BF1 与 COD 枪声差异、玩家刺刀冲锋叫声消失、外部模型的狙击镜显示验证，以及完全独立添加新枪的目标。
+只玩游戏无需安装 Codex 技能。[BF1 Weapon Link](plugin/BF1WeaponLink/README.md) 在套用时为每个兼容武器包分配动画栏位并合并菜单。使用前请查看[冲突说明](plugin/BF1WeaponLink/README.md#冲突)。0.4.0 仍在预发布阶段，涉水动作、四张特殊地图和多把新枪共存还需要实机验证。
 
-## 安装
+## 制作武器 Mod
 
-有仓库访问权限的用户在已登录 GitHub 的环境克隆仓库。在仓库根目录用 PowerShell 执行以下命令。若已安装，先比对版本并备份本地改动。
+`$bf1-weapon-mod` 涵盖模型、材质、动画、声音与打包验证。参考案例包括 Kastov 1.1.2 与 BF4 人物 2.7.6 配套包。查看[制作技能](skills/bf1-weapon-mod/SKILL.md)、[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)和[项目待办与验收条件](skills/bf1-weapon-mod/references/todo.md)。
+
+### 安装 Codex 技能
+
+解压合并包，或[下载仓库源码](https://github.com/cainiao524/bf1-weapon-mod-skill/archive/refs/heads/main.zip)后解压。在包含 `skills` 文件夹的目录中打开 PowerShell，执行以下命令。若已安装，请先比对版本并备份本地改动。
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
