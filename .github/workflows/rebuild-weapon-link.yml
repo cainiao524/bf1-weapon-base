@@ -1,0 +1,223 @@
+name: Rebuild BF1 Weapon Link 0.4.0 with losa attribution
+
+on:
+  push:
+    branches: [codex/rebuild-weapon-link-v0.4.0-losa]
+    paths:
+      - .github/workflows/rebuild-weapon-link.yml
+      - .github/scripts/repackage_weapon_link.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weapon-link-v0.4.0-release
+  cancel-in-progress: false
+
+jobs:
+  rebuild-and-replace:
+    if: github.repository == 'cainiao524/bf1-weapon-mod-skill' && github.ref == 'refs/heads/codex/rebuild-weapon-link-v0.4.0-losa'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: powershell
+    env:
+      SOURCE_COMMIT: 003aeff7e3569eccea7eff3c7e8688fef1ed3c8e
+      RELEASE_TAG: weapon-link-v0.4.0
+      RELEASE_ID: '486369211'
+    steps:
+      - name: Check out the release build branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the source and preserve the current release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & git diff --exit-code $env:SOURCE_COMMIT -- README.md plugin skills tests
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged source differs from the approved attribution commit' }
+          $root = Join-Path $env:RUNNER_TEMP 'weapon-link-release'
+          foreach ($name in 'original', 'build', 'out', 'verify') {
+            New-Item -ItemType Directory -Path (Join-Path $root $name) -Force | Out-Null
+          }
+          $releaseJson = (& gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:RELEASE_TAG" | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the existing release' }
+          $release = $releaseJson | ConvertFrom-Json
+          if ([string]$release.id -ne $env:RELEASE_ID -or $release.tag_name -ne $env:RELEASE_TAG -or $release.draft -or -not $release.prerelease -or $release.immutable) {
+            throw 'Unexpected release identity or publication state'
+          }
+          $expected = @{
+            'BF1-Weapon-Link-0.4.0.zip' = @('895831970', 'sha256:5c03b7b738b771ddef47282112e65d8b11f5792fabb3a69c376941ffa43b4bb0')
+            'SHA256.txt' = @('895831966', 'sha256:4741825547014557ce2490fcb6c7c9d0b87ce607b1b71fdc879f56082e55c365')
+            'BF1-Weapon-Link-0.4.0-with-Skill.zip' = @('895903617', 'sha256:dff823930d0d5118533ed81140ce809c73bfb5f671bceb6855dd94090aceb95b')
+            'BF1-Weapon-Link-0.4.0-with-Skill.zip.sha256' = @('895903616', 'sha256:708285438df5bb05580bc1132d281b589fe504dd1f1587f0ee2e479f4789aff7')
+          }
+          if (@($release.assets).Count -ne $expected.Count) { throw 'Release assets changed; review before replacing them' }
+          foreach ($asset in $release.assets) {
+            if (-not $expected.ContainsKey($asset.name) -or [string]$asset.id -ne $expected[$asset.name][0] -or $asset.digest -ne $expected[$asset.name][1]) {
+              throw "Release asset changed: $($asset.name)"
+            }
+          }
+          $original = Join-Path $root 'original'
+          [IO.File]::WriteAllText((Join-Path $original 'original-release.json'), $releaseJson, [Text.UTF8Encoding]::new($false))
+          & gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir $original
+          if ($LASTEXITCODE -ne 0) { throw 'Could not preserve the original release assets' }
+          foreach ($asset in $release.assets) {
+            $actual = (Get-FileHash -LiteralPath (Join-Path $original $asset.name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ("sha256:$actual" -ne $asset.digest) { throw "Original asset checksum mismatch: $($asset.name)" }
+          }
+
+      - name: Build against the official Frosty Mod Manager 1.0.6.3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $root = Join-Path $env:RUNNER_TEMP 'weapon-link-release'
+          $dependencyZip = Join-Path $root 'FrostyModManager-1.0.6.3.zip'
+          $dependencyDir = Join-Path $root 'FrostyModManager-1.0.6.3'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/CadeEvs/FrostyToolsuite/releases/download/v1.0.6.3/FrostyModManager.zip' -OutFile $dependencyZip
+          if ((Get-Item -LiteralPath $dependencyZip).Length -ne 83316582) { throw 'Official Frosty asset size changed' }
+          $dependencyHash = (Get-FileHash -LiteralPath $dependencyZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Expand-Archive -LiteralPath $dependencyZip -DestinationPath $dependencyDir
+          $coreFiles = @(Get-ChildItem -LiteralPath $dependencyDir -Filter 'FrostyCore.dll' -File -Recurse)
+          if ($coreFiles.Count -ne 1) { throw 'Expected exactly one FrostyCore.dll' }
+          $frosty = $coreFiles[0].Directory.FullName
+          if (-not (Test-Path -LiteralPath (Join-Path $frosty 'FrostySdk.dll'))) { throw 'FrostySdk.dll is missing' }
+          $buildDir = Join-Path $root 'build'
+          & .\plugin\BF1WeaponLink\build.ps1 -Frosty $frosty -Out $buildDir
+          if ($LASTEXITCODE -ne 0) { throw 'Plugin compilation failed' }
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $frosty 'FrostySdk.dll'))
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $frosty 'FrostyCore.dll'))
+          $dll = Join-Path $buildDir 'BF1WeaponLink.dll'
+          $assembly = [Reflection.Assembly]::LoadFrom($dll)
+          $metadata = [Reflection.CustomAttributeData]::GetCustomAttributes($assembly)
+          $wanted = @{
+            'Frosty.Core.Attributes.PluginAuthorAttribute' = 'losa'
+            'Frosty.Core.Attributes.PluginVersionAttribute' = '0.4.0.0'
+            'Frosty.Core.Attributes.PluginDisplayNameAttribute' = 'BF1 Weapon Link'
+          }
+          foreach ($typeName in $wanted.Keys) {
+            $attributes = @($metadata | Where-Object { $_.AttributeType.FullName -eq $typeName })
+            if ($attributes.Count -ne 1 -or $attributes[0].ConstructorArguments[0].Value -ne $wanted[$typeName]) {
+              throw "Compiled plugin metadata mismatch: $typeName"
+            }
+          }
+          $dllHash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($dllHash -eq '16d19a75df8191ec99cc74421edb2eb17f8668468434bb26b91deae56f05fe11') { throw 'The output is still the original DLL' }
+          $buildInfo = [ordered]@{
+            source_commit = $env:SOURCE_COMMIT
+            author = 'losa'
+            plugin_version = '0.4.0.0'
+            dll_sha256 = $dllHash
+            frosty_release = 'CadeEvs/FrostyToolsuite@v1.0.6.3'
+            frosty_asset_id = 128298015
+            frosty_archive_sha256 = $dependencyHash
+          } | ConvertTo-Json
+          [IO.File]::WriteAllText((Join-Path $root 'build-info.json'), $buildInfo, [Text.UTF8Encoding]::new($false))
+          Write-Output $buildInfo
+
+      - name: Repackage and verify both downloads
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'weapon-link-release'
+          & python .github/scripts/repackage_weapon_link.py --original-dir (Join-Path $root 'original') --dll (Join-Path $root 'build/BF1WeaponLink.dll') --repo-root $env:GITHUB_WORKSPACE --release-json (Join-Path $root 'original/original-release.json') --out (Join-Path $root 'out')
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging verification failed' }
+          Copy-Item -LiteralPath (Join-Path $root 'build-info.json') -Destination (Join-Path $root 'out/build-info.json')
+
+      - name: Preserve the original release for recovery
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weapon-link-v0.4.0-original
+          path: ${{ runner.temp }}/weapon-link-release/original
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Save the verified replacement packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weapon-link-v0.4.0-losa
+          path: ${{ runner.temp }}/weapon-link-release/out
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Replace release assets and verify downloaded bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'weapon-link-release'
+          $out = Join-Path $root 'out'
+          $original = Get-Content -LiteralPath (Join-Path $root 'original/original-release.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          $manifest = Get-Content -LiteralPath (Join-Path $out 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.source_commit -cne $env:SOURCE_COMMIT -or $manifest.plugin_author -cne 'losa' -or @($manifest.assets).Count -ne 4) {
+            throw 'Replacement package manifest does not match this release build'
+          }
+          foreach ($asset in $manifest.assets) {
+            $path = Join-Path $out $asset.name
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -cne $asset.sha256 -or (Get-Item -LiteralPath $path).Length -ne $asset.size) {
+              throw "Prepared package changed after verification: $($asset.name)"
+            }
+          }
+          $freshJson = (& gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not recheck release before publication' }
+          $fresh = $freshJson | ConvertFrom-Json
+          if ($fresh.tag_name -ne $env:RELEASE_TAG -or $fresh.immutable -or $fresh.draft -or -not $fresh.prerelease -or $fresh.body -cne $original.body -or @($fresh.assets).Count -ne @($original.assets).Count) {
+            throw 'Release was changed while building; no assets were replaced'
+          }
+          foreach ($old in $original.assets) {
+            $matching = @($fresh.assets | Where-Object { $_.name -ceq $old.name })
+            if ($matching.Count -ne 1 -or $matching[0].id -ne $old.id -or $matching[0].digest -cne $old.digest) {
+              throw "Release asset changed while building: $($old.name)"
+            }
+          }
+          $assetNames = @('BF1-Weapon-Link-0.4.0.zip', 'BF1-Weapon-Link-0.4.0-with-Skill.zip', 'SHA256.txt', 'BF1-Weapon-Link-0.4.0-with-Skill.zip.sha256')
+          foreach ($name in $assetNames) {
+            & gh release upload $env:RELEASE_TAG (Join-Path $out $name) --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not replace $name; prepared packages and original assets are preserved in run artifacts" }
+          }
+          & gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --notes-file (Join-Path $out 'release-notes.md')
+          if ($LASTEXITCODE -ne 0) { throw 'Assets uploaded but release notes update failed' }
+          $verifyDir = Join-Path $root 'verify'
+          & gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir $verifyDir
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the published assets for verification' }
+          foreach ($name in $assetNames) {
+            $localHash = (Get-FileHash -LiteralPath (Join-Path $out $name) -Algorithm SHA256).Hash
+            $remoteHash = (Get-FileHash -LiteralPath (Join-Path $verifyDir $name) -Algorithm SHA256).Hash
+            if ($localHash -ne $remoteHash) { throw "Published bytes do not match: $name" }
+          }
+          $publishedJson = (& gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read final release metadata' }
+          $published = $publishedJson | ConvertFrom-Json
+          if (@($published.assets).Count -ne $assetNames.Count) { throw 'Published asset count mismatch' }
+          $notes = Get-Content -LiteralPath (Join-Path $out 'release-notes.md') -Raw -Encoding UTF8
+          if ($published.body.Replace("`r`n", "`n").TrimEnd() -cne $notes.Replace("`r`n", "`n").TrimEnd() -or -not $published.prerelease -or $published.draft) {
+            throw 'Published release notes or publication state mismatch'
+          }
+          foreach ($asset in $published.assets) {
+            if ($assetNames -cnotcontains $asset.name) { throw "Unexpected published asset: $($asset.name)" }
+            $localHash = (Get-FileHash -LiteralPath (Join-Path $out $asset.name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($asset.digest -cne "sha256:$localHash" -or $asset.state -ne 'uploaded') { throw "Published asset digest mismatch: $($asset.name)" }
+          }
+          [IO.File]::WriteAllText((Join-Path $root 'publication-receipt.json'), $publishedJson, [Text.UTF8Encoding]::new($false))
+          "## Release replaced and verified`n`nAuthor: **losa**`n`nSource: ``$env:SOURCE_COMMIT```n`n$($published.html_url)`n" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8
+          foreach ($name in $assetNames) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Output "$hash  $name"
+            "- ``$name``: ``$hash``" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8
+          }
+
+      - name: Save the publication receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weapon-link-v0.4.0-publication-receipt
+          path: ${{ runner.temp }}/weapon-link-release/publication-receipt.json
+          retention-days: 30
+          if-no-files-found: error
