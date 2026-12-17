@@ -1,4 +1,4 @@
-# Only the skill, documentation and synthetic tests belong in this repository.
+# Only the skill, the Frosty plugin source, documentation and synthetic tests belong in this repository.
 *
 !*/
 !/.gitignore
@@ -9,3 +9,12 @@
 !/skills/bf1-weapon-mod/references/*.md
 !/skills/bf1-weapon-mod/scripts/audit_*.py
 !/tests/test_audit_*.py
+!/plugin/BF1WeaponLink/README.md
+!/plugin/BF1WeaponLink/CHANGELOG.md
+!/plugin/BF1WeaponLink/build.ps1
+!/plugin/BF1WeaponLink/templates.json
+!/plugin/BF1WeaponLink/src/*.cs
+!/plugin/BF1WeaponLink/tools/*.cs
+!/plugin/BF1WeaponLink/tools/*.py
+!/tests/test_registration.py
+/plugin/BF1WeaponLink/bin/

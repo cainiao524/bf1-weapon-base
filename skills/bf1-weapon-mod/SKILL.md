@@ -14,6 +14,7 @@ description: "制作、分析、移植、精简、打包或排查《战地 1》B
 - 改游戏外观、手部贴合、贴图清晰度或音效，读 [模型、贴图与声音](references/assets.md)。
 - 改动作、瞄准过渡、换弹时间、第三人称、去掉地图依赖或查 GUID，读 [ANT 动画](references/animation.md)。
 - 做人物兼容、自订页预览或指定槽位离线可选，读 [菜单与双包](references/menu.md)。
+- 新增武器而不占原版槽位、让多个武器包共存，或排查依赖 BF1 Weapon Link 的包，读 [前置外挂](references/weapon-link.md)。
 
 ## 制作顺序
 
