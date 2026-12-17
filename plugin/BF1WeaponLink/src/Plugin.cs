@@ -12,7 +12,7 @@ using FrostySdk;
 using FrostySdk.Managers;
 
 [assembly: PluginDisplayName("BF1 Weapon Link")]
-[assembly: PluginAuthor("BF1-SP")]
+[assembly: PluginAuthor("losa")]
 [assembly: PluginVersion("0.4.0.0")]
 [assembly: RegisterCustomHandler(CustomHandlerType.Res, typeof(WeaponLink.AntHandler), (ResourceType)0x51A3C853, "")]
 [assembly: RegisterCustomHandler(CustomHandlerType.Ebx, typeof(WeaponLink.TableHandler), ResourceType.Invalid, "InventoryData")]
