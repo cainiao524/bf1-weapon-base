@@ -14,7 +14,7 @@
 
 ## 制作武器 Mod
 
-`$bf1-weapon-mod` 涵盖模型、材质、动画、声音与打包验证。参考案例包括 Kastov 1.1.2 与 BF4 人物 2.7.6 配套包。查看[制作技能](skills/bf1-weapon-mod/SKILL.md)、[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)和[项目待办与验收条件](skills/bf1-weapon-mod/references/todo.md)。
+`$bf1-weapon-mod` 涵盖模型、材质、动画、声音与打包验证。参考案例包括 Kastov 1.1.2 与 BF4 人物 2.7.6 配套包。新增武器默认只换换弹动作，其余沿用 BF1 原版动画，并保留涉水抬枪，详见[默认动作](skills/bf1-weapon-mod/SKILL.md#新增武器的默认动作)。查看[制作技能](skills/bf1-weapon-mod/SKILL.md)、[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)和[项目待办与验收条件](skills/bf1-weapon-mod/references/todo.md)。
 
 ### 安装 Codex 技能
 
