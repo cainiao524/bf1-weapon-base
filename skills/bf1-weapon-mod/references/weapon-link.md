@@ -1,6 +1,6 @@
 # 用 bf1 weapon base 新增武器
 
-适用于**新增**一把枪而不占用原版槽位。前置插件 bf1 weapon base 的源码、安装方法和登记格式见仓库的 [plugin/BF1WeaponBase](https://github.com/cainiao524/bf1-weapon-mod-skill/blob/main/plugin/BF1WeaponBase/README.md)。下列数字来自 BF1 离线数据版本 1386013。标「实测」的项目有用户进游戏的反馈，其余为原版资料比对或隔离合并的结果。
+适用于**新增**一把枪而不占用原版槽位。前置插件 bf1 weapon base 的源码、安装方法和登记格式见仓库的 [plugin/BF1WeaponBase](https://github.com/cainiao524/bf1-weapon-base/blob/main/plugin/BF1WeaponBase/README.md)。下列数字来自 BF1 离线数据版本 1386013。标「实测」的项目有用户进游戏的反馈，其余为原版资料比对或隔离合并的结果。
 
 ## 何时选这条路线
 

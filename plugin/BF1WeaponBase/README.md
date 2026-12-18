@@ -18,7 +18,7 @@
 
 - 新旧插件会争用同一组处理器，插件目录中只能保留一份。
 - 直接覆盖整份 `*_win32_antstate`、`Persistence/Inventory/Inventory`、`UI/MetaData/UIWeaponMetaData`、兵种清单或武器网络登记表的其他 Mod 可能造成冲突。逐个停用冲突包并重新应用。
-- 回退时关闭游戏与 Frosty，将新 DLL 移出插件目录，恢复[原版 Weapon Link 0.4.0](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/tag/weapon-link-v0.4.0) 的 DLL，再重新应用。彻底移除前应停用依赖插件的所有武器包。
+- 回退时关闭游戏与 Frosty，将新 DLL 移出插件目录，恢复[原版 Weapon Link 0.4.0](https://github.com/cainiao524/bf1-weapon-base/releases/tag/weapon-link-v0.4.0) 的 DLL，再重新应用。彻底移除前应停用依赖插件的所有武器包。
 
 ## 验证范围
 

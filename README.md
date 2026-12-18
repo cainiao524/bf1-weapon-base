@@ -2,7 +2,7 @@
 
 《战地 1》离线版新增武器的 Frosty 前置插件与制作技能。插件在应用 Mod 时合并兼容武器的动画、装备清单、菜单和本地化数据。每把枪可以单独启用。
 
-**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/download/0.1beta/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/download/0.1beta/bf1-weapon-base-0.1beta-with-skill.zip) · [0.1beta 发行说明](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/tag/0.1beta) · [SHA-256](https://github.com/cainiao524/bf1-weapon-mod-skill/releases/download/0.1beta/SHA256SUMS.txt)
+**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.1beta/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.1beta/bf1-weapon-base-0.1beta-with-skill.zip) · [0.1beta 发行说明](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.1beta) · [SHA-256](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.1beta/SHA256SUMS.txt)
 
 适用于 Frosty Mod Manager 1.0.6.3，已核对 BF1Offline 数据版本 1386013。只玩游戏时下载 DLL 即可。武器包需另行取得。
 
@@ -43,7 +43,7 @@ python -B .\skills\bf1-weapon-mod\scripts\audit_ant.py --help
 
 ## 安装 Codex 技能
 
-解压合并包或[仓库源码](https://github.com/cainiao524/bf1-weapon-mod-skill/archive/refs/heads/main.zip)，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
+解压合并包或[仓库源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
