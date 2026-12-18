@@ -11,9 +11,15 @@ using Frosty.Core.Mod;
 using FrostySdk;
 using FrostySdk.Managers;
 
-[assembly: PluginDisplayName("BF1 Weapon Link")]
-[assembly: PluginAuthor("losa")]
-[assembly: PluginVersion("0.4.0.0")]
+[assembly: System.Reflection.AssemblyTitle("bf1 weapon base")]
+[assembly: System.Reflection.AssemblyProduct("bf1 weapon base")]
+[assembly: System.Reflection.AssemblyCompany("cainiao524")]
+[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1beta")]
+[assembly: PluginDisplayName("bf1 weapon base")]
+[assembly: PluginAuthor("cainiao524")]
+[assembly: PluginVersion("0.1beta")]
 [assembly: RegisterCustomHandler(CustomHandlerType.Res, typeof(WeaponLink.AntHandler), (ResourceType)0x51A3C853, "")]
 [assembly: RegisterCustomHandler(CustomHandlerType.Ebx, typeof(WeaponLink.TableHandler), ResourceType.Invalid, "InventoryData")]
 [assembly: RegisterCustomHandler(CustomHandlerType.Ebx, typeof(WeaponLink.TextHandler), ResourceType.Invalid, "UIItemDescriptionAsset")]
@@ -33,12 +39,12 @@ static class Out {
     }
     public static byte[] Read(Stream s){using(s)using(var m=new MemoryStream()){s.CopyTo(m);return m.ToArray();}}
     public static void Finish(AssetEntry e,byte[] raw,out byte[] packed){packed=Pack(raw);e.Sha1=Utils.GenerateSha1(packed);e.Size=packed.Length;e.OriginalSize=raw.Length;}
-    public static void Log(string s){if(App.Logger!=null)App.Logger.Log("{0}","[WeaponLink] "+s);}
+    public static void Log(string s){if(App.Logger!=null)App.Logger.Log("{0}","[bf1 weapon base] "+s);}
 }
 public sealed class AntHandler:ICustomActionHandler {
     static readonly object Gate=new object(); // Frosty calls this for many levels at once; each needs several copies of a ~150 MB bank
     public HandlerUsage Usage{get{return HandlerUsage.Merge;}}
-    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Weapon Link packages are built by the package tool");}
+    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Use the bf1 weapon base registration tool to build packages");}
     public IEnumerable<string> GetResourceActions(string name,byte[] data){return new[]{name+";Ant;Merge"};}
     public object Load(object existing,byte[] d){var l=(List<AntEntry>)existing??new List<AntEntry>();l.Add(AntEntry.Parse(d));return l;}
     public void Modify(AssetEntry e,AssetManager am,RuntimeResources rt,object data,out byte[] outData){
@@ -52,7 +58,7 @@ public sealed class AntHandler:ICustomActionHandler {
 }
 public sealed class TableHandler:ICustomActionHandler {
     public HandlerUsage Usage{get{return HandlerUsage.Merge;}}
-    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Weapon Link packages are built by the package tool");}
+    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Use the bf1 weapon base registration tool to build packages");}
     public IEnumerable<string> GetResourceActions(string name,byte[] data){return new[]{name+";Ebx;Merge"};}
     public object Load(object existing,byte[] d){var l=(List<EbxEntry>)existing??new List<EbxEntry>();l.Add(EbxEntry.Parse(d));return l;}
     public void Modify(AssetEntry e,AssetManager am,RuntimeResources rt,object data,out byte[] outData){
@@ -66,7 +72,7 @@ public sealed class TextHandler:ICustomActionHandler {
     const uint Localization=3738170132; static readonly object Gate=new object(); readonly ICustomActionHandler inner;
     public TextHandler(){inner=App.PluginManager.GetCustomHandler(Localization);Bin.Need(inner!=null,"FsLocalizationPlugin.dll is missing from Frosty's Plugins folder");}
     public HandlerUsage Usage{get{return HandlerUsage.Merge;}}
-    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Weapon Link packages are built by the package tool");}
+    public void SaveToMod(FrostyModWriter w,AssetEntry e){throw new NotSupportedException("Use the bf1 weapon base registration tool to build packages");}
     public IEnumerable<string> GetResourceActions(string name,byte[] data){return inner.GetResourceActions(name,data);}
     public object Load(object existing,byte[] d){return inner.Load(existing,d);}
     public void Modify(AssetEntry e,AssetManager am,RuntimeResources rt,object data,out byte[] outData){lock(Gate)inner.Modify(e,am,rt,data,out outData);}

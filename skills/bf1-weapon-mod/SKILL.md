@@ -14,13 +14,13 @@ description: "制作、分析、移植、精简、打包或排查《战地 1》B
 - 改游戏外观、手部贴合、贴图清晰度或音效，读 [模型、贴图与声音](references/assets.md)。
 - 改动作、瞄准过渡、换弹时间、第三人称、去掉地图依赖或查 GUID，读 [ANT 动画](references/animation.md)。
 - 做人物兼容、自订页预览或指定槽位离线可选，读 [菜单与双包](references/menu.md)。
-- 新增武器而不占原版槽位、让多个武器包共存，或排查依赖 BF1 Weapon Link 的包，读 [前置外挂](references/weapon-link.md)。
+- 新增武器而不占原版槽位、让多个武器包共存，或排查依赖 bf1 weapon base 的包，读 [前置外挂](references/weapon-link.md)。
 
 ## 新增武器的默认动作
 
 用户 2026-12-18 定下的默认做法。用户另有要求时按要求办，偏离默认前先给预览视频。
 
-- **只换换弹。** 武器包默认只登记换弹片段（`clip.ReloadClipFull`、`clip.ReloadClipEmpty`，模板若有其他换弹分支一并登记）。切枪、待机、开镜、开火、奔跑和起跑不列出，由 BF1 Weapon Link 沿用模板的 BF1 原版动画。
+- **只换换弹。** 武器包默认只登记换弹片段（`clip.ReloadClipFull`、`clip.ReloadClipEmpty`，模板若有其他换弹分支一并登记）。切枪、待机、开镜、开火、奔跑和起跑不列出，由 bf1 weapon base 沿用模板的 BF1 原版动画。
 - **选贴近的模板。** 原版动作来自 `template`，选握持、弹匣位置和射击方式相近的原版枪。模型骨骼要能被模板片段驱动，换弹片段按模板换弹控制器的时间标记对齐。
 - **默认不屏蔽涉水抬枪。** 不写 `mute.1P_SprintInWaterLayer/2=1`，保留原版浅水奔跑的抬枪动作。只有用户要求，或改用非原版奔跑姿势后露出手臂断面时才加。
 - JAK-12 的 COD 普通跑姿和涉水屏蔽是用户为这把枪单独要求的例外，不是新武器的默认值。

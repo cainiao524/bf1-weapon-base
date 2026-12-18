@@ -38,7 +38,7 @@ public sealed class AntEntry {
             else if(k.StartsWith("loop."))e.Loops.Add(k.Substring(5),v.Split(',').Select(F).ToArray());
             else if(k.StartsWith("warp.")){var m=new SortedDictionary<float,float>();foreach(var q in v.Split(',')){var p=q.Split(':');m.Add(F(p[0]),F(p[1]));}e.Warps.Add(k.Substring(5),m);}
             else if(k.StartsWith("tag.")){var t=k.Substring(4);int j=t.IndexOf('/');Bin.Need(j>0,"tag needs clip/signal: "+k);Dictionary<string,float[]> d;if(!e.Tags.TryGetValue(t.Substring(0,j),out d))e.Tags[t.Substring(0,j)]=d=new Dictionary<string,float[]>();d.Add(t.Substring(j+1),v.Split(',').Select(F).ToArray());}
-            else if(k!="format")throw new InvalidDataException("WeaponLink: unknown field "+k);
+            else if(k!="format")throw new InvalidDataException("bf1 weapon base: unknown field "+k);
         }
         Bin.Need(!string.IsNullOrEmpty(e.Name)&&!string.IsNullOrEmpty(e.Template)&&e.Root!=null&&e.Root.Length==16,"incomplete weapon registration");
         if(e.Preview==null)e.Preview=e.Template;
@@ -46,7 +46,7 @@ public sealed class AntEntry {
     }
 }
 public static class Bin {
-    public static void Need(bool ok,string s){if(!ok)throw new InvalidDataException("WeaponLink: "+s);}
+    public static void Need(bool ok,string s){if(!ok)throw new InvalidDataException("bf1 weapon base: "+s);}
     public static byte[] Hex(string s){var o=new byte[s.Length/2];for(int i=0;i<o.Length;i++)o[i]=Convert.ToByte(s.Substring(2*i,2),16);return o;}
     public static uint U(byte[] b,int p){return (uint)(b[p]<<24|b[p+1]<<16|b[p+2]<<8|b[p+3]);}
     public static void P(byte[] b,int p,uint v){b[p]=(byte)(v>>24);b[p+1]=(byte)(v>>16);b[p+2]=(byte)(v>>8);b[p+3]=(byte)v;}

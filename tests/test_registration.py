@@ -4,7 +4,7 @@ import unittest
 import uuid
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("registration", Path(__file__).parents[1] / "plugin/BF1WeaponLink/tools/registration.py")
+spec = importlib.util.spec_from_file_location("registration", Path(__file__).parents[1] / "plugin/BF1WeaponBase/tools/registration.py")
 reg = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reg)
 RAW, DCT = 0xE614683A, 0xF8FF03E3

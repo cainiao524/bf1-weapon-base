@@ -1,4 +1,4 @@
-"""Build and inspect the animation registration that BF1 Weapon Link reads.
+"""Build and inspect the animation registration that bf1 weapon base reads.
 
 pack  registration.txt stream.ant out.bin   text + one zero byte + deflate(clips)
 show  out.bin                               list fields and clips, and check that every key has its clip

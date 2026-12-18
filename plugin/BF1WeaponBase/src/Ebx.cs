@@ -16,7 +16,7 @@ public sealed class EbxEntry {
     public string Name; public List<string[]> Ops=new List<string[]>();
     public static EbxEntry Parse(byte[] raw){var e=new EbxEntry();
         foreach(var l in Encoding.UTF8.GetString(raw).Split('\n')){int i=l.IndexOf('=');if(i<0||l[0]=='#')continue;string k=l.Substring(0,i).Trim(),v=l.Substring(i+1).TrimEnd('\r');
-            if(k=="name")e.Name=v;else if(k=="refs"||k=="row"||k=="item")e.Ops.Add(new[]{k,v});else if(k!="format")throw new InvalidDataException("WeaponLink: unknown field "+k);}
+            if(k=="name")e.Name=v;else if(k=="refs"||k=="row"||k=="item")e.Ops.Add(new[]{k,v});else if(k!="format")throw new InvalidDataException("bf1 weapon base: unknown field "+k);}
         Bin.Need(!string.IsNullOrEmpty(e.Name)&&e.Ops.Count>0,"empty table registration");return e;}
 }
 /// <summary>Byte-level editor for BF1's compiled EBX. Type descriptors and every stock value stay as shipped.</summary>
