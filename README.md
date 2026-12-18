@@ -26,6 +26,7 @@
 | 了解插件、编译 DLL、核对验证范围 | [插件说明](plugin/BF1WeaponBase/README.md) |
 | 制作新增武器包、指定动作与合并菜单 | [登记格式](plugin/BF1WeaponBase/REGISTRATION.md) · [动作模板](plugin/BF1WeaponBase/templates.json) |
 | 检查模型、贴图、声音与独立动作 | [模型与声音](skills/bf1-weapon-mod/references/assets.md) · [动画](skills/bf1-weapon-mod/references/animation.md) |
+| 排查 K 弹换匣、重复上弹、无声或影子扭曲 | [AK-50 的 K 弹与逐发装填](skills/bf1-weapon-mod/references/weapon-link.md#ak-50-的-k-弹与逐发装填) · [抛壳窗逐发装填](skills/bf1-weapon-mod/references/animation.md#抛壳窗逐发装填) |
 | 检查自订菜单、部署与兼容性 | [菜单](skills/bf1-weapon-mod/references/menu.md) · [打包与排查](skills/bf1-weapon-mod/references/release.md) |
 | 跟踪已知问题和验收条件 | [项目待办](skills/bf1-weapon-mod/references/todo.md) |
 
@@ -43,7 +44,7 @@ python -B .\skills\bf1-weapon-mod\scripts\audit_ant.py --help
 
 ## 安装 Codex 技能
 
-解压合并包或[仓库源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
+要使用最新制作经验，请下载[主分支源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)。0.1beta 合并包内的技能保留发布时的内容。解压后，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
@@ -58,6 +59,6 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 
 > $bf1-weapon-mod 只读检查这两份 fbmod，列出菜单冲突、地图动画库和需要实测的项目。不要部署。
 
-新增武器默认只更换换弹动作，保留原版涉水抬枪。指定其他动作时，按素材和实际控制器分别核对。详见[技能入口](skills/bf1-weapon-mod/SKILL.md)和[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)。
+新增武器默认适配整套第一人称动作，包括持枪、移动、切枪、瞄准、射击和换弹。模板提供控制器结构，漏登的动作仍可能播放原版片段。详见[默认动作](skills/bf1-weapon-mod/SKILL.md#新增武器的默认动作)和[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)。
 
 本仓库和发布包不含游戏文件、武器包、模型、贴图、动画、录音或 Frosty 本体。请使用自己拥有或获准使用的素材。
