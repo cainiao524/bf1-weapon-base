@@ -25,7 +25,11 @@ MESH = 0x49b156d4
 CATALOG = 0x5c4c462d  # The "chunks" bundle: listed here only means loaded on demand.
 STREAMED, RESIDENT = 0x40, 0x41  # Per-LOD flags, 20 bytes before the chunk GUID.
 WORLD_MB = 2.0  # Reference line for one gun, not an engine limit. Largest stock resident world mesh is about 0.28 MB.
-MARK = {"ok": "通过", "bad": "失败", "look": "复核", "skip": "未查"}
+MARK = {"ok": "通过", "bad": "失败", "flaw": "缺陷", "look": "复核", "skip": "未查"}
+# Only these stop a delivery: crashes, kicks to the menu, a failed merge, or damage to other content.
+# Any other fault is a "flaw": the file can still be handed over as a test build with the flaw listed.
+BLOCKING = {"B3", "B4", "B10", "D1", "D4", "F1", "G2", "I2", "I3", "J2", "Z1"}
+UNREADABLE = re.compile(r"\b(?:unsupported|unrecognized|unknown|unverified|no supported)\b", re.I)
 # Existing audit messages mapped to pitfall IDs. First match wins, anything else is Z1.
 RULES = [
     ("wcol", "B6"), ("non-private meshes", "B3"), ("sound chunks not listed", "F1"), ("Sound / SoundRemotePlayer", "F6"),
@@ -74,6 +78,19 @@ def classify(message):
         if part in message:
             return code
     return "Z1"
+
+
+def grade(scope, code, state, message):
+    """Turn a raw 'bad' into blocking, flaw or look. scope is the file name, 整组 or 本机."""
+    if state != "bad":
+        return state
+    if scope == "整组" and UNREADABLE.search(message):
+        return "look"  # The checker does not know this layout. That says nothing about the package.
+    if scope == "本机" or "Inconsistent table and animation owners" in message:
+        return "flaw"
+    if scope == "整组" and code == "Z1":
+        return "flaw"
+    return "bad" if code in BLOCKING else "flaw"
 
 
 def names_check(path, summary):
@@ -375,7 +392,7 @@ def run(packages, manager=None, config=None, plugin=None):
             lines.append(("本机", "A2", "skip", f"环境读取失败：{type(exc).__name__}: {exc}"))
     else:
         lines.append(("本机", "A2", "skip", "没有给 --manager，前置和旧版冲突未查"))
-    return lines
+    return [(name, code, grade(name, code, state, text), text) for name, code, state, text in lines]
 
 
 def main(argv=None):
@@ -391,7 +408,7 @@ def main(argv=None):
     plugin = opts.manager/"Plugins"/"BF1WeaponBase.dll" if opts.manager else None
     lines = run(opts.packages, opts.manager, opts.config, plugin if plugin and plugin.is_file() else None)
     todo = manual_rows()
-    order = {"bad": 0, "skip": 1, "look": 2, "ok": 3}
+    order = {"bad": 0, "flaw": 1, "skip": 2, "look": 3, "ok": 4}
     lines.sort(key=lambda x: (order[x[2]], x[1], x[0]))
     counts = Counter(x[2] for x in lines)
     if opts.json:
@@ -399,12 +416,13 @@ def main(argv=None):
     else:
         for name, code, state, text in lines:
             print(f"[{MARK[state]}] {code} {name}　{text}")
-        print(f"\n失败 {counts['bad']}，未查 {counts['skip']}，复核 {counts['look']}，通过 {counts['ok']}")
-        print(f"以下 {len(todo)} 项脚本查不了，要逐项看过才能说完成（编号见 references/pitfalls.md）：")
+        print(f"\n失败 {counts['bad']}，缺陷 {counts['flaw']}，未查 {counts['skip']}，复核 {counts['look']}，通过 {counts['ok']}")
+        print(f"以下 {len(todo)} 项脚本查不了，没看过的写成待确认（编号见 references/pitfalls.md）：")
         for code, title, how in todo:
             print(f"[人工] {code} {title}　{how}")
-        print("结论：" + ("不能交付，先修失败项。" if counts["bad"] else
-                        "没有失败项。还要做隔离合并，并逐条处理复核、未查和人工项。游戏内没测过就写没测过。"))
+        print("结论：" + ("失败项会闪退、装不进去或弄坏其他内容，先修再装。确实修不了就把文件和问题一起交给用户，标明不要安装。"
+                        if counts["bad"] else "可以交付测试版，把缺陷写进已知问题。标着「本机」的在安装前处理。" if counts["flaw"] else
+                        "可以交付。") + "没做的合并、没看的项目和没进游戏测过的，照实写。")
     return int(bool(counts["bad"]))
 
 

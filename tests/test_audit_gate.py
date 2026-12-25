@@ -93,6 +93,30 @@ class Meshes(unittest.TestCase):
         self.assertFalse(self.lod(0x41, [7], 0, "ports/abc/mesh1p")[1])
 
 
+class Grade(unittest.TestCase):
+    def test_only_serious_faults_block(self):
+        for code in ("B3", "D4", "F1", "G2", "I2"):
+            self.assertEqual(g.grade("a.fbmod", code, "bad", "x"), "bad")
+        for code in ("F12", "G4", "I1", "D2"):
+            self.assertEqual(g.grade("a.fbmod", code, "bad", "x"), "flaw")
+        self.assertEqual(g.grade("整组", "F6", "bad", "weapon[2] Sound / SoundRemotePlayer mismatch"), "flaw")
+        self.assertEqual(g.grade("a.fbmod", "F6", "ok", "x"), "ok")
+
+    def test_unknown_layout_is_not_a_fault_but_an_unreadable_file_is(self):
+        self.assertEqual(g.grade("整组", "B4", "bad", "ValueError: Unsupported vertex layout"), "look")
+        self.assertEqual(g.grade("a.fbmod", "Z1", "bad", "读不出来：ValueError: Unknown header"), "bad")
+
+    def test_problems_of_this_computer_do_not_block_the_file(self):
+        self.assertEqual(g.grade("本机", "J1", "bad", "先停用旧版"), "flaw")
+        text = "Inconsistent table and animation owners: tables=A, animations=B"
+        self.assertEqual(g.grade("整组", "J2", "bad", text), "flaw")
+        self.assertEqual(g.grade("整组", "J2", "bad", "shared handler writes"), "bad")
+
+    def test_blocking_ids_are_in_the_table(self):
+        ids = set(re.findall(r"^\| ([A-Z]\d+) \|", g.DOC.read_text(encoding="utf-8"), re.M))
+        self.assertLessEqual(g.BLOCKING-{"Z1"}, ids)
+
+
 class Wiring(unittest.TestCase):
     def test_unlisted_logic_object_is_found(self):
         rows = [("SoldierWeaponBlueprint", None, {}), ("LogicPrefabReferenceObjectData", None, {}),
