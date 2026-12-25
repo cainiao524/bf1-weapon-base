@@ -1,4 +1,4 @@
 interface:
   display_name: "BF1 离线武器 Mod 制作"
-  short_description: "移植与校验 BF1 离线版武器模型、独立动画、音效和自订菜单"
-  default_prompt: "使用 $bf1-weapon-mod 检查本地 BF1 离线 Mod 的槽位与动画资源，制作可导入的 Frosty 包并说明验证结果。"
+  short_description: "制作和验收 BF1 离线武器包，逐项核对模型、动作、瞄具、声音、菜单与合并结果"
+  default_prompt: "使用 $bf1-weapon-mod 按本地工程和我的要求制作或修复 BF1 武器，逐版检查成品与可验证的合并结果，交付文件并说明未实测的内容。"

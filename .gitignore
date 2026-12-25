@@ -8,7 +8,15 @@
 !/skills/bf1-weapon-mod/agents/openai.yaml
 !/skills/bf1-weapon-mod/references/*.md
 !/skills/bf1-weapon-mod/scripts/audit_*.py
+!/skills/bf1-weapon-mod/scripts/bf1_payload.py
+!/skills/bf1-weapon-mod/scripts/locate_fbmods.py
+!/skills/bf1-weapon-mod/scripts/audio_ebx.py
+!/skills/bf1-weapon-mod/scripts/weapon_checks.py
+!/skills/bf1-weapon-mod/scripts/weapon_job.py
+!/skills/bf1-weapon-mod/scripts/weapon_plan.py
+!/tests/test_weapon*.py
 !/tests/test_audit_*.py
+!/tests/test_locate_fbmods.py
 !/plugin/BF1WeaponBase/README.md
 !/plugin/BF1WeaponBase/CHANGELOG.md
 !/plugin/BF1WeaponBase/build.ps1
@@ -17,7 +25,6 @@
 !/plugin/BF1WeaponBase/tools/*.cs
 !/plugin/BF1WeaponBase/tools/*.py
 !/tests/test_registration.py
-/plugin/BF1WeaponBase/bin/
-
 !/plugin/BF1WeaponBase/REGISTRATION.md
 !/tests/test_public_release.py
+/plugin/BF1WeaponBase/bin/

@@ -44,7 +44,7 @@ class PublicReleaseTest(unittest.TestCase):
             self.assertIn(Path(name).suffix, {".py", ".md", ".yaml"})
             self.assertTrue((ROOT / name).is_file(), name)
         for item in (ROOT / release.SKILL).rglob("*"):
-            if item.suffix in {".py", ".yaml", ".md"}:
+            if item.suffix in {".py", ".yaml", ".md"} and item.name != "local.md":   # machine notes, git-ignored
                 self.assertIn(item.relative_to(ROOT).as_posix(), names)
 
     def test_incorrect_binary_is_rejected(self):

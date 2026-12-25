@@ -20,8 +20,12 @@ FILES = (
     f"{SKILL}/SKILL.md",
     f"{SKILL}/agents/openai.yaml",
     *(f"{SKILL}/references/{name}.md" for name in
-      ("animation", "assets", "menu", "release", "todo", "weapon-link")),
-    *(f"{SKILL}/scripts/audit_{name}.py" for name in ("ant", "fbmod")),
+      ("ak50-jak12", "animation", "assets", "complete-build", "menu", "pitfalls", "release",
+       "reload-and-parts", "step-by-step", "task-card", "third-person-audio", "todo", "weapon-link",
+       "world-qa")),
+    *(f"{SKILL}/scripts/{name}.py" for name in
+      ("audio_ebx", "audit_ant", "audit_fbmod", "audit_gate", "audit_motion", "audit_reload",
+       "audit_world", "bf1_payload", "locate_fbmods", "weapon_checks", "weapon_job", "weapon_plan")),
 )
 
 

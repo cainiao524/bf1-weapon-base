@@ -1,46 +1,69 @@
 ---
 name: bf1-weapon-mod
-description: "制作、分析、移植、精简、打包或排查《战地 1》BF1Offline 的 Frosty 武器 Mod。适用于替换游戏槽位、模型贴图和声效、ANT 第一或第三人称动作、无地图动画包、BF4 人物兼容、自订页预览、离线可用清单、fbmod 冲突和部署验证。"
+description: "制作、移植、修复和验收战地 1（BF1Offline）Frosty 武器 Mod。用于 BF1 Weapon Base 新枪、原枪替换、动作与瞄具、枪声与换弹、菜单限枪、多包共存，以及核对 fbmod、ZIP、前置和实际加载版本。"
 ---
 
 # BF1 离线武器 Mod
 
-先看用户要分析、制作、导出、部署还是实测。只读问题先查现有包和生成记录。仅在相应请求范围内写入、启动或发布。游戏素材从用户提供或指定的本地项目读取。不要把原始素材、游戏档案或凭据放进技能仓库。
+先确认目标枪、变体、保留项和用户要求的终点。分析、制作本地包、隔离合并、部署、进游戏和发布分别处理。只读任务不建表、不写报告文件。使用用户提供或指定的本地素材。技能仓库不收录游戏数据、凭据或成品包。
 
-## 按需求选择入口
+## 先走这条路
 
-- 继续现有项目、安排优先级或排查已知问题时，先查 [项目待办](references/todo.md)。其中列出的现象和未验证功能不能当作已修复结论。若工作区有更新版待办，以仓库记录为准。
-- 收到现成 `.fbmod` 或 ZIP，先用下方脚本列清单。判断旧包体积、双包冲突、安装及闪退时读 [打包与验证](references/release.md)。
-- 改游戏外观、手部贴合、贴图清晰度或音效，读 [模型、贴图与声音](references/assets.md)。
-- 改动作、瞄准过渡、换弹时间、第三人称、去掉地图依赖或查 GUID，读 [ANT 动画](references/animation.md)。
-- 加 K 弹或排查切换、重复装填、耗尽返回和影子扭曲，读 [AK-50 案例](references/weapon-link.md#ak-50-的-k-弹与逐发装填)。评估栓动步枪时另看[抛壳窗逐发装填](references/animation.md#抛壳窗逐发装填)。
-- 做人物兼容、自订页预览或指定槽位离线可选，读 [菜单与双包](references/menu.md)。
-- 新增武器而不占原版槽位、让多个武器包共存，或排查依赖 bf1 weapon base 的包，读 [前置外挂](references/weapon-link.md)。
+**没做过这类任务，或没把握时，直接按[照做流程](references/step-by-step.md)逐关做。** 每一关都有过关条件，不过就停。[坑表](references/pitfalls.md)收齐了已经踩过的问题，任何出包、修包都要跑一次：
+
+```powershell
+python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
+```
+
+有「失败」不能交付。「复核」逐条写理由，「人工」逐项看过。技能目录里有 `local.md` 时先读，里面是本机的工具位置和隔离合并指令。
+
+## 按任务开始
+
+| 用户要做什么 | 从哪里开始 | 交付依据 |
+| --- | --- | --- |
+| 找包、查现用版本、判断是否装对 | [核对文件与配置](references/release.md#文件位置与版本核对)，用 `locate_fbmods.py` 比较交付件、导入件、配置与缓存 | 按顺序给实际路径和差异。运行时另查本次进程的 `-dataPath` |
+| 修已有枪、继续上次工作 | 查[项目待办](references/todo.md)、最新反馈和实际使用的版本。保留故障组与正常对照，先检查旧包 | 同一变体改前、改后逐项比较。给出回归证据和简短复测步骤 |
+| 新增一把枪 | 读[完整制作步骤](references/complete-build.md)，用 `weapon_job.py init` 建表。按[前置登记](references/weapon-link.md)走 `base` | 每包、每镜、每个特殊分支分别验收。独立条目、独立逻辑、动画入口、声音图和免地图包分开判定 |
+| 替换原版某个变体 | 追踪[槽位和共用资源](references/assets.md)，用 `--route replace`，按[独立动画](references/animation.md)核对供体 | 明确受影响变体，列出保持原样的引用。替换路线需人工核对逻辑、模型、声音和动作 |
+| 验收 ZIP 或多包组合、部署或回退 | 读[打包与验证](references/release.md)。混合组合先查整份清单，再对武器子集跑 `inspect` | 分开报告成品、隔离合并、导入和启用、实际缓存、启动与对局。给出版本、路径、SHA-256、依赖、顺序及回退方法 |
+| 交给另一个执行者 | 复制[任务卡](references/task-card.md)，替换首行目标 | 任务表由执行者维护，缺口与已通过项分列 |
 
 ## 新增武器的默认动作
 
-- **为新枪适配整套第一人称动作。** 持枪与待机、取出与收起、腰射与开镜、起跑与持续奔跑、常规与空仓换弹都用适配本枪的源动作或自制动作。按实际功能补齐拉栓、逐发装填、附件切换和中断恢复。用户指定范围时按要求处理，偏离默认前先给预览视频。
-- **分别检查控制器和片段。** 选与握持、供弹和射击方式相近的控制器结构。列出每个状态选中的片段、来源和计时。漏登会让插件沿用原版动作，缺少素材时要列出缺口。第三人称持枪与手部定位、角色投影、菜单预览分别验收。
-- **涉水单独测试。** 默认保留浅水抬枪层。若自订跑姿叠加后露出手臂断面，可为该枪设置 `mute.1P_SprintInWaterLayer/2=1`。JAK-12 使用了这项设置，其他武器按各自的涉水表现决定。
+1. **列出状态。** 为持枪与待机、取出与收起、腰射与开镜、起跑与持续奔跑、战术与空仓换弹适配源动作或自制动作。按功能补齐拉栓、逐发装填、附件切换和中断恢复。保留用户指定动作。
+2. **核对实际选择。** 选与握持、供弹、射击方式相近的控制器。逐状态记录选择器、主片段、备用片段、计时和退出条件。漏登可能沿用原版动作。第三人称、人物投影和菜单预览单独验收。
+3. **登记声音。** 包内每个 `SoundWaveAsset` 引用的自带数据块，除武器 bundle 外还要列入 Frosty 的 `chunks`（`0x5c4c462d`）。漏掉时枪声仍正常，音乐和语音会无声。出包后用 `inspect` 核对。
+4. **分场景复测。** 低头冲刺和浅水抬枪分开看。默认保留涉水层。若自定义跑姿叠加后露出手臂断面，可参考 JAK-12 的按枪设置 `mute.1P_SprintInWaterLayer/2=1`，先确认本枪复现。
 
-## 制作顺序
+## 按现象查证
 
-1. **锁定基线。** 找到源工程、现用包、目标游戏版本和 Frosty 版本。区分旧导出、部署清单和运行进程实际使用的 `-dataPath`。记录输入哈希、受影响的变体、保留项及预期改动。没有说明沿用时，别把历史人物、语音、解锁或其他武器包带进新包。
-2. **追踪游戏槽位。** 从 UI 元数据和目标变体解锁项跟到士兵装备、第一与第三人称蓝图、网格、材质、声音、动画根和所在 bundle。列出每个被多个变体共用的资源。若只改一个变体，为共用资源建立独立副本并只改目标引用。区分 FileGuid、实例 GUID、RES RID、chunk ID、片段键和数值解锁 ID。
-3. **分层构建。** 验证模型与材质时可临时借用原生动画。接入本枪的动作、声效和事件后，读回地图控制器选中的片段和未改动项。普通弹和附件模式、第一与第三人称、菜单预览分别核对。
-4. **选择交付结构。** 单包自带所需菜单记录。双包为共享表指定一个写入者。先做空白组合合并，再测指定组合。验收无地图版时同时看包内资源和合并后各地图的实际 ANT 索引、元数据及内容哈希。
-5. **交付可核对的结果。** 说明版本、相对旧版变化、工件路径、依赖和顺序、验收证据、未测范围及回退方法。明确区分脚本检查、Frosty 合并回读、启动、主菜单、实际对局及用户反馈。不能从一个阶段推断后续阶段通过。
+| 现象或目标 | 优先检查 |
+| --- | --- |
+| 模型、贴图、手部、LOD、图标或掉枪异常 | [素材转换](references/assets.md)与[按 AK-50 基准验收](references/world-qa.md)。镜壳透面或碎边查[绕序、镜片与量化](references/world-qa.md#瞄具镜壳与镜片) |
+| 按部署闪退、退回菜单 | [闪退查第一人称分包及材质表](references/world-qa.md#按部署后闪退)，[进程存活却退图查配装解锁注册](references/world-qa.md#部署后退出地图) |
+| 枪声仍像原版、远端无声或重复 | 自己开火先查[第一人称声音图](references/assets.md#第一人称开火仍是原声)，其他士兵开火查[第三人称与远近层](references/third-person-audio.md) |
+| 音乐、刺刀冲锋喊声、行动模式营间语音消失，枪声正常 | [声音未登记](references/assets.md#装武器包后音乐和语音消失)。先查包内声音数据块是否列入 `chunks`，再查语音包和人物包 |
+| 改造页双弹匣、备用弹鼓穿模、主弹匣悬空 | [改造页只显示一个弹匣](references/reload-and-parts.md#改造页只显示一个弹匣)。逐枪核对静态预览，再对照有余弹、空仓和打断恢复 |
+| 有余弹或空仓换弹无声，枪栓、保险件、卡扣漏动 | [换弹与运动件](references/reload-and-parts.md)。按变体、余弹、视角分别对比事件与轨道，保留正常分支 |
+| 动作错位、换图失效、去掉地图库 | [ANT 主库与外部流](references/animation.md)。核对登记资源集合、合并后的地图选择器、片段键和时间标记 |
+| K 弹、逐发、末发动作、分段恢复 | [K 弹切换](references/weapon-link.md#ak-50-的-k-弹与逐发装填)、[抛壳窗装填](references/animation.md#抛壳窗逐发装填)及[同名 0.1beta 的功能差异](references/weapon-link.md#区分两份同名的前置) |
+| 改造页、兵种、人物兼容、双枪限定、刺刀或弹鼓 | [菜单合并](references/menu.md)和[AK-50 与 JAK-12 案例](references/ak50-jak12.md)。区分 kit 静态可选和 AI 实际选枪 |
 
 ## 直接运行只读检查
 
-从本文件所在目录运行。需要 Python 3.10+，只用标准库。示例文件名替换为实际输入。两个脚本均将报告写到标准输出，读取文件前先确认路径。
+从技能目录运行，使用 Python 3.10+ 标准库。变量替换为已核实的路径。以下命令仅向终端输出。
 
 ```powershell
-python -B .\scripts\audit_fbmod.py --verify --list-resources .\weapon.fbmod
-python -B .\scripts\audit_fbmod.py --disjoint --no-map-ant --zip .\pair.zip .\01.fbmod .\02.fbmod
-python -B .\scripts\audit_ant.py .\new.chunk --baseline .\stock.chunk --routes .\routes.csv --expect-maps 32
+python -B -X utf8 .\scripts\weapon_job.py plugin $dll
+python -B -X utf8 .\scripts\weapon_job.py inspect --plugin $dll $pack
+python -B -X utf8 .\scripts\weapon_job.py inspect --route replace $replacement
+python -B -X utf8 .\scripts\audit_reload.py $pack
+python -B -X utf8 .\scripts\audit_motion.py $pack --baseline $old
+python -B -X utf8 .\scripts\audit_world.py --indices --face-orientation --material-slots --unlock-registry $pack
+python -B -X utf8 .\scripts\audit_fbmod.py --verify --zip $zip $first $second
+python -B -X utf8 .\scripts\audit_ant.py $chunk --baseline $stock --routes $routes --expect-maps 32
 ```
 
-- `audit_fbmod.py` 支持 BF1 的 Frosty v5 格式。可选 `--manifest` 后接实际组合的 `Patch\mods.json`。清单只核对文件名、标题、版本和顺序。`--disjoint` 适用于预期没有任何共享键的组合。详见打包与验证。
-- `audit_ant.py` 读取已解压的独立流。没有原版或逐图引用表时可省略相应参数，并标明缺失的检查。不要直接传入 CAS、地图主库或 `.fbmod`。详见 ANT 动画。
-- 旧 BF1-SP 工程如有 `_build/cod19-port/`，可按参考文档定位已经验证过的构建入口。先读脚本核对硬编码的路径、版本、断言及导入时副作用。缺少工程时仍可审计现成包，不能凭空生成原游戏资源。
+- `inspect` 适用于本工程的私有武器包，也会查声音数据块是否登记。插件登记需要合并回读，别套用旧版零重叠检查。`audit_fbmod.py` 支持 BF1 Frosty v5。独立流工具 `audit_ant.py` 只接收已解压的独立流，地图数按目标版本填写。
+- 五槽换弹图、刚性权重与 RAW 轨道、私有世界模型均有适用范围。遇到未识别布局，转查真实资源链。脚本不能判断画质、听感或对局表现。
+- 制作需要匹配的本地构建工程。先检查脚本路径、版本断言、导入副作用和写入位置。完整任务从最终包回读，把证据写入 `checks.csv`，用 `seal` 登记、`check` 查漏。详见[登记与查漏](references/complete-build.md#登记与查漏)。

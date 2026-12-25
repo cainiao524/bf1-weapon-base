@@ -1,0 +1,86 @@
+"""Offline checks of the one-command gate, using invented bytes only."""
+from pathlib import Path
+import re
+import struct
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]/"skills/bf1-weapon-mod"
+sys.path.insert(0, str(ROOT/"scripts"))
+import audit_gate as g
+
+
+def table(rows):
+    body = b"".join(struct.pack("<I", k)+v.encode("utf-16-le")+b"\0\0" for k, v in rows.items())
+    return b"Handler, PublicKeyToken=null\0"+struct.pack("<HHI", 1, 0xabcd, len(rows))+body
+
+
+class Text(unittest.TestCase):
+    def test_hash_and_table(self):
+        self.assertEqual(g.text_id("ID_SP4_JK1"), 0xf2c36ca7)
+        self.assertEqual(g.text_table(table({5: "枪", 6: "A"})), {5: "枪", 6: "A"})
+
+    def test_damaged_table(self):
+        good = table({5: "AB"})
+        for bad in (good+b"x", good[:-2], good.replace(b"\xcd\xab", b"\0\0")):
+            with self.assertRaises((ValueError, struct.error)):
+                g.text_table(bad)
+
+
+class Facts(unittest.TestCase):
+    def test_version_must_match_everywhere(self):
+        info = dict(version="0.4.13", title="[0.4.13] Gun")
+        self.assertFalse(g.names_check(Path("Gun-0.4.13.fbmod"), info))
+        self.assertTrue(g.names_check(Path("Gun-0.4.12.fbmod"), info))
+        self.assertTrue(g.names_check(Path("Gun-0.4.13.fbmod"), dict(info, title="[0.4.12] Gun")))
+        self.assertFalse(g.names_check(Path("Gun-0.4.13.fbmod"), dict(info, title="Gun")))
+
+    def test_edit_button_and_text_keys(self):
+        row = bytearray(144)
+        line = "format=1\nname=SP4_ABC\nitem=1,2,60,144,{},12:ID_SP4_ABC,32:ID_P_CAT_SMG;0/6/4/00\n"
+        self.assertEqual(g.menu_check(line.format(row.hex()).encode()), ({"ID_SP4_ABC"}, 1, 1))
+        row[127] = 1
+        self.assertEqual(g.menu_check(line.format(row.hex()).encode())[1], 0)
+
+    def test_old_manager_plugin_and_same_gun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"Plugins").mkdir()
+            (root/"Mods/bf1").mkdir(parents=True)
+            config = root/"c.json"
+            config.write_text('{"Games":{"bf1":{"Options":{"SelectedPack":"D"},"Packs":{"D":"old.fbmod:True|off.fbmod:False"}}}}')
+            for name in ("BF1WeaponBase.dll", "BF1WeaponLink.dll", "FsLocalizationPlugin.dll"):
+                (root/"Plugins"/name).write_bytes(b"MZ")
+            (root/"Mods/bf1/old.fbmod").write_bytes(b"name=SP4_ABC\n\0")
+            bank = dict(index=0, kind="res", handler=g.wc.REGISTER, offset=0, stored_bytes=14)
+            with patch.object(g.wc, "scan", return_value=({}, [bank])):
+                found = g.environment(root, config, {"SP4_ABC"}, [Path("new.fbmod")])
+                other = g.environment(root, config, {"SP4_XYZ"}, [Path("new.fbmod")])
+            self.assertIn(("A2", "bad"), [x[:2] for x in found])
+            self.assertIn(("J1", "bad"), [x[:2] for x in found])
+            self.assertIn(("J1", "ok"), [x[:2] for x in other])
+
+
+class Document(unittest.TestCase):
+    def test_table_and_gate_use_the_same_ids(self):
+        text = g.DOC.read_text(encoding="utf-8")
+        rows = [[c.strip() for c in x.strip().strip("|").split("|")] for x in text.splitlines() if re.match(r"\| [A-Z]\d+ \|", x)]
+        self.assertTrue(all(len(r) == 5 and r[4].startswith(("自动", "合并", "人工", "规则")) for r in rows))
+        ids = [r[0] for r in rows]
+        self.assertEqual(len(ids), len(set(ids)))
+        source = (ROOT/"scripts/audit_gate.py").read_text(encoding="utf-8")
+        used = set(re.findall(r'"([A-Y]\d+)"', source))
+        self.assertLessEqual(used, set(ids))
+        self.assertLessEqual({r[0] for r in rows if r[4] == "自动"}, used)
+        self.assertEqual(len(g.manual_rows()), sum(r[4].startswith("人工") for r in rows))
+
+    def test_every_id_in_the_workflow_exists(self):
+        ids = set(re.findall(r"^\| ([A-Z]\d+) \|", g.DOC.read_text(encoding="utf-8"), re.M))
+        steps = (ROOT/"references/step-by-step.md").read_text(encoding="utf-8")
+        self.assertLessEqual(set(re.findall(r"(?<![\w-])([A-K]\d{1,2})(?![\w.])", steps)), ids)
+
+
+if __name__ == "__main__":
+    unittest.main()

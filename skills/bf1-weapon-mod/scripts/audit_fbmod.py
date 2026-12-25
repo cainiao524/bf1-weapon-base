@@ -58,7 +58,7 @@ class Cursor:
         return self.take(end + 1 - self.at)[:-1].decode("utf8")
 
 
-def scan(path, verify=False):
+def scan(path, verify=False, *, layout=False):
     size = path.stat().st_size
     with path.open("rb") as f:
         magic, version, offset, count = struct.unpack("<8sIQI", f.read(24))
@@ -93,6 +93,8 @@ def scan(path, verify=False):
                 sha = cur.take(20).hex()
                 resource.update(sha1=sha, size=cur.number("Q"), flags=cur.number("B"),
                                 handler=cur.number(), stored_bytes=table[index][1])
+                if layout:
+                    resource["offset"] = payload + table[index][0]
                 cur.text()  # User data is deliberately omitted.
                 if verify:
                     if index not in hashes:
@@ -100,13 +102,19 @@ def scan(path, verify=False):
                         f.seek(payload + pos)
                         hashes[index] = digest(f, "sha1", length)
                     require(hashes[index] == sha, f"Packed SHA-1 mismatch at index {index}")
-            cur.take(4 * cur.number())
+            bundles = cur.take(4 * cur.number())
+            if layout:
+                resource["bundles"] = [b for b, in struct.iter_unpack("<I", bundles)]
             if kind == "res":
                 resource["type"] = cur.number()
-                cur.take(8)
+                rid = cur.number("Q")
+                if layout:
+                    resource["rid"] = rid
                 cur.take(cur.number())
             elif kind == "chunk":
-                cur.take(24)
+                chunk = cur.take(24)
+                if layout:
+                    resource["h32"] = struct.unpack_from("<I", chunk, 16)[0]
             elif kind == "bundle":
                 cur.text()
                 cur.take(4)

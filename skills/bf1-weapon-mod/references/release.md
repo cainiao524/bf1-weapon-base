@@ -1,5 +1,54 @@
 # Frosty 打包、部署、排查与回退
 
+## 文件位置与版本核对
+
+用户问「fbmod 在哪」时，先给可以直接导入的单文件路径，再给导入目录和可核实的顺序。BF1-SP 的目录说明、输出索引和旧验收报告都是当时的快照。目录里可能少了后来启用的配套包，也可能多出已停用的包。
+
+| 位置 | 用法 |
+| --- | --- |
+| `<项目>\outputs\00-当前使用\` | 取顶层 `.fbmod`，可另附 ZIP。相同版本选其中一种导入 |
+| `<项目>\outputs\00-输出索引.html`、`90-旧版留档\归档清单.csv` | 按名称或旧路径查找。保留链接的旧 ZIP 仍可能出现在根目录 |
+| `<Frosty 实例>\Mods\bf1\` | 核对已导入的同名文件。导入目录可能同时有停用包 |
+| `%LOCALAPPDATA%\Frosty\manager_config.json` | 核对本机实例的 `Games.bf1.Options.SelectedPack` 与 `Games.bf1.Packs` 保存的启用顺序。独立配置另找实际文件 |
+| `<游戏>\ModData\<组合>\Patch\mods.json` | 确认上次生成该组合时的文件名、包名、版本与顺序。核实启动参数 `-dataPath` 和清单时间是否对应本次运行 |
+
+从技能目录运行。把 `$project`、`$manager`、`$game` 设为核实过的根目录。仅找出包位置时只传 `--output-dir`。下面的示例比较已保存的当前组合与同名缓存。若启动参数指向其他组合，另查对应清单。
+
+```powershell
+$delivery = Join-Path $project 'outputs\00-当前使用'
+$modsDir = Join-Path $manager 'Mods\bf1'
+$config = Join-Path $env:LOCALAPPDATA 'Frosty\manager_config.json'
+$profileName = (Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json).Games.bf1.Options.SelectedPack
+if (-not $profileName -or $profileName -match '[\\/:]|^\.{1,2}$') { throw '请核实组合名和实际缓存目录' }
+$manifest = Join-Path $game "ModData\$profileName\Patch\mods.json"
+$result = python -B .\scripts\locate_fbmods.py --output-dir $delivery --mods-dir $modsDir --config $config --manifest $manifest --verify
+$status = $LASTEXITCODE
+if ($status -notin 0,1) { throw '文件或清单无法读取' }
+$report = $result | ConvertFrom-Json
+$report.profile
+$report.files | ForEach-Object {
+    [pscustomobject]@{Saved=$_.config_order; Cache=$_.order; File=$_.file; Output=$_.output.path; Imported=$_.imported.path; Issues=($_.issues -join ', ')}
+} | Format-List
+```
+
+按缓存顺序列出，再补配置与交付目录其余项。仅扫描目录顶层，`--all-imports` 可加列其他导入件。比较完整文件 SHA-256，`--verify` 另验载荷。退出码 1 表示发现差异，2 表示读取或参数错误。未生成缓存时省略 `--manifest`。用 `--pack` 指定另一个已保存组合时同步更换清单，检查 `profile.pack` 和 `profile.selected_pack`。支持本工程的 `文件.fbmod:True|文件.fbmod:False` 布局。遇到其他布局或集合包要另核对实际配置。
+
+| 字段或差异 | 判断 |
+| --- | --- |
+| `config_order`、`enabled` | 仅启用项计序。提供配置时 false 为明确停用，null 为未列入该组合 |
+| `order` | 只表示所给缓存的顺序。没给清单时无法判断缓存 |
+| `missing_from_manifest`、`not_enabled_in_config`、`order_differs` | 保存的配置和缓存不一致。先查组合、时间、最近一次生成日志及本次进程参数 |
+| `missing_import`、`different_bytes`、`manifest_path_differs`、`manifest_metadata_differs` | 查缺件、同名异包、清单路径及包头。仅 `output=null` 表示指定交付目录没有同名文件，需另找来源 |
+
+只查武器子集时，其他已启用包缺少交付副本默认不报错。验收整组交付时加 `--require-output`，缺少启用项或缓存项的交付副本会报 `missing_output`。按实际位置追加一个或多个 `--extra-output-dir`，目录之间有同名包时先消除输入歧义。不要递归混入归档。以下示例适用于同时启用行动配音的组合。
+
+```powershell
+$voices = Join-Path $project 'outputs\01-可选模组\02-行动配音'
+python -B .\scripts\locate_fbmods.py --output-dir $delivery --extra-output-dir $voices --require-output --mods-dir $modsDir --config $config --manifest $manifest --verify
+```
+
+混合组合先按缓存顺序把全部导入路径传给 `audit_fbmod.py --verify --manifest`。再按同一顺序取出目标武器给 `weapon_job.py inspect --plugin`，此时不要传包含人物、语音等其他包的整份清单。两次检查都不能代替合并后资源回读。
+
 ## 建立可重复的构建
 
 1. 为本次构建记录游戏版本、Frosty 版本、来源文件散列、目标变体、依赖、包版本及预计资源清单。优先查现有构建文件与部署清单，不要根据文件名或最新修改时间推断运行版本。
@@ -10,12 +59,12 @@
 
 ## 用附带脚本比较文件
 
-在 PowerShell 中把 `$skill` 设为实际技能目录，`$dir` 指向已解压组合。传入次序即期望加载次序。若给定的目录还混有其他版本，逐个指定文件。
+在 PowerShell 中把 `$skill` 设为实际技能目录，`$pairFolder` 指向已解压的旧版零重叠组合。传入次序即期望加载次序。若文件名前缀不代表加载顺序，逐个指定文件。新版双枪见[插件登记版](#区分整库独立流和插件登记)。
 
 ```powershell
 $skill = Join-Path $HOME '.codex\skills\bf1-weapon-mod'
 $tool = Join-Path $skill 'scripts\audit_fbmod.py'
-$dir = Resolve-Path '.\outputs\BF1-Offline-Kastov112-BF4-276'
+$dir = Resolve-Path -LiteralPath $pairFolder
 $mods = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.fbmod' |
     Sort-Object Name | ForEach-Object FullName)
 python -B $tool --disjoint --no-map-ant --zip "$dir.zip" @mods
@@ -36,7 +85,11 @@ if ($LASTEXITCODE -ne 0) { throw '组合校验未通过' }
 
 `audit_fbmod.py` 返回 0 表示所选条件通过，1 表示拒绝了重叠或地图资源，2 表示格式、文件、清单或散列错误。运行后立即保存 `$LASTEXITCODE`。ZIP 需另有原始包或先在安全隔离目录解压，若只拿 ZIP 内文件与自身比较，不能据此证明来源可信。
 
-## 验证两种交付路线
+## 区分整库、独立流和插件登记
+
+**插件登记版。** [双枪实测组合](ak50-jak12.md)依赖 bf1 weapon base 0.1beta。该构建里两枪各有 33 项地图及前端 ANT 资源，处理器 `0x51A3C853` 的登记数据由插件合并。先检查实际载荷、处理器、登记内容与合并结果，避免误判为整份地图库。直接使用 `--no-map-ant` 或 `--disjoint` 会把该组合的预期登记、共享解锁和其他合法重叠一并拒绝。仍须逐项审查异内容的共享键，回读所有受影响的库和选择表。
+
+隔离时比对无武器基线、单枪、双枪及用户实际组合。更换测试包请递增版本，保留可回退版本。准备菜单前、读图时、点改造才闪退须[分阶段排查](ak50-jak12.md#按崩溃时点隔离)。转储名应跟随实际进程，如 `bf1_no_drm.exe.<PID>.dmp`。
 
 **旧地图版。** Kastov 1.0.4 包体 3,014,460,408 字节，其中 32 份地图 ANT 占 2,847,549,123 字节，约 94.46%。四图的流容量修正已写在该版本包内。旧版配套工具 `export_pair/ak/tools/kastov_profile.py` 针对当时 Frosty 合并后的范围累加和共享动画索引元数据，作用不同。只对匹配版本先比较读取范围和共享块元数据，必要时备份该组合后处理。切勿在新组合直接套用历史修正。
 
@@ -57,7 +110,7 @@ if ($LASTEXITCODE -ne 0) { throw '组合校验未通过' }
 | 第三人称 | 用另一视角检查站立、跑动、切换、换弹及胜负结算时的角色与手臂。不要只看静态预览 |
 | 独立动画共存 | 同场启用原供体和目标，往返切换，重生并换图，排查内部键串用 |
 | 历史四图 | `MP_Giant / Breakthrough0` 测加载与步兵。`MP_Alps`、`MP_Blitz`、`MP_London` 的 `AirAssault0` 只计加载 |
-| 音频与回归 | 分开检查开场、死亡部署、临近结束、军官胜利语音与下一图简报。对照原版、单包和指定组合 |
+| 音频与回归 | 先确认武器声音已[登记](assets.md#装武器包后音乐和语音消失)。分开检查开场、音乐、刺刀冲锋喊声、营间语音、死亡部署、临近结束、军官胜利语音与下一图简报。对照原版、单包和指定组合 |
 
 闪退先按时间和 PID 匹配日志及 `%LOCALAPPDATA%\CrashDumps\BF1OFFLINE.exe.<PID>.dmp`。前端失败先查共享表和字段布局，加载地图失败查对应流容量及 SB 范围，对局中异常按最后一次触发事件隔离资源。一次只改一个变量。进程存活、某一张图可玩或没有新转储，都不足以证明全图稳定。
 

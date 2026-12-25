@@ -61,4 +61,54 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 
 新增武器默认适配整套第一人称动作，包括持枪、移动、切枪、瞄准、射击和换弹。模板提供控制器结构，漏登的动作仍可能播放原版片段。详见[默认动作](skills/bf1-weapon-mod/SKILL.md#新增武器的默认动作)和[新增武器规则](skills/bf1-weapon-mod/references/weapon-link.md)。
 
+## 第一次做完整武器
+
+直接复制[任务卡](skills/bf1-weapon-mod/references/task-card.md)，让执行者按[完整制作步骤](skills/bf1-weapon-mod/references/complete-build.md)为每个包、瞄具和特殊功能建表。`weapon_job.py` 的 `inspect` 可以直接读现有成品。`init`、`seal` 和 `check` 用于登记和核对结果。报告按成品、合并、部署、对局区分，保留未知项。包、目标、证据变动会使相关记录失效。
+
+`audit_reload.py` 适用于已知五槽换弹图。`audit_motion.py` 对照同一版式的旧包和新包，检查刚性顶点权重与动作轨道变化。`weapon_job.py plugin` 按文件哈希区别两种同名 0.1beta。遇到只在部分换弹中无声或枪栓漏件，先读[声音与联动](skills/bf1-weapon-mod/references/reload-and-parts.md)。
+
+## 查现用版本或修复旧枪
+
+先按[文件位置与版本核对](skills/bf1-weapon-mod/references/release.md#文件位置与版本核对)比较交付件、导入件、Frosty 保存的启用顺序和实际缓存。多目录交付可用 `--extra-output-dir` 与 `--require-output` 查漏。第一人称还在播放原声时，先查[武器和声音图两层引用](skills/bf1-weapon-mod/references/assets.md#第一人称开火仍是原声)。
+
+完整任务可按[地图与公测前置](skills/bf1-weapon-mod/references/complete-build.md#核对地图名称与公测前置)设置 `expected.map_names` 和 `public_base`，核对逐图登记和动作字段兼容性。
+
+[项目待办与验收条件](skills/bf1-weapon-mod/references/todo.md) 涵盖换弹卡笋动画、BF1 与 COD 枪声差异、玩家刺刀冲锋叫声消失、外部模型的狙击镜显示验证，以及完全独立添加新枪的目标。
+
+## 内容
+
+| 入口 | 用途 |
+| --- | --- |
+| [SKILL.md](skills/bf1-weapon-mod/SKILL.md) | 任务选择、构建顺序、验收依据 |
+| [模型、贴图与声音](skills/bf1-weapon-mod/references/assets.md) | 骨架绑定、LOD、图集、音频事件与回读 |
+| [独立动画](skills/bf1-weapon-mod/references/animation.md) | 主库与外部流、控制器、时序和第三人称 |
+| [自订菜单](skills/bf1-weapon-mod/references/menu.md) | 合并前端数据库、离线清单、人物兼容 |
+| [新增武器和前置](skills/bf1-weapon-mod/references/weapon-link.md) | bf1 weapon base、独立登记、K 弹切换与逐发装填 |
+| [AK-50 与 JAK-12](skills/bf1-weapon-mod/references/ak50-jak12.md) | 实测组合、世界模型、预览闪退、独立刺刀、弹鼓、冲刺与双枪限定 |
+| [第三人称枪声](skills/bf1-weapon-mod/references/third-person-audio.md) | 远端开火事件、立体声通路、距离层与实机验证 |
+| [locate_fbmods.py](skills/bf1-weapon-mod/scripts/locate_fbmods.py) | 只读列出现用包的输出和导入路径，核对清单顺序与 SHA-256 |
+| [生成、部署与排查](skills/bf1-weapon-mod/references/release.md) | 旧地图版与独立版、验证命令、故障定位、回退 |
+| [照做流程](skills/bf1-weapon-mod/references/step-by-step.md)、[坑表](skills/bf1-weapon-mod/references/pitfalls.md) | 逐关制作，每关有过关条件。坑表列出已踩过的问题和确认方法 |
+| [audit_gate.py](skills/bf1-weapon-mod/scripts/audit_gate.py) | 一次查完成品和本机前置，按坑表编号报告，并列出要人工看的项目 |
+| [audit_fbmod.py](skills/bf1-weapon-mod/scripts/audit_fbmod.py) | 只读检查 BF1 Frosty v5 包、直接重叠、地图 ANT、ZIP 与组合清单 |
+| [audit_world.py](skills/bf1-weapon-mod/scripts/audit_world.py) | [以 AK-50 为基准验收私有武器包](skills/bf1-weapon-mod/references/world-qa.md)，检查图标、世界模型、各档索引、材质槽顺序、配件在库存和两张注册表中的对应关系、声音引用和弹容量 |
+| [audit_ant.py](skills/bf1-weapon-mod/scripts/audit_ant.py) | 只读检查已解压的独立动画流，可与基线和逐图 CSV 对照 |
+
+检查脚本仅需 Python 3.11 以上版本及标准库。完整制作仍需本地原始项目、获准使用的素材、匹配的构建工具和 Frosty 环境。仓库不附带游戏数据、成品 Mod、SDK 或原工程的构建器。文档中的 `_build/` 和 `outputs/` 均指用户的本地工程。
+
+## 本地检查
+
+```powershell
+python -B -m unittest discover -s tests -v
+python -B -X utf8 .\skills\bf1-weapon-mod\scripts\weapon_job.py init --help
+python -B -X utf8 .\skills\bf1-weapon-mod\scripts\audit_motion.py --help
+python -B -X utf8 .\skills\bf1-weapon-mod\scripts\audit_reload.py --help
+python -B .\skills\bf1-weapon-mod\scripts\locate_fbmods.py --help
+python -B .\skills\bf1-weapon-mod\scripts\audit_fbmod.py --help
+python -B .\skills\bf1-weapon-mod\scripts\audit_world.py --help
+python -B .\skills\bf1-weapon-mod\scripts\audit_ant.py --help
+```
+
+测试在临时目录内生成合成数据。检查通过只能证明覆盖的结构与散列符合预期。合并后的资源、菜单和实际对局需分阶段验收。
+
 本仓库和发布包不含游戏文件、武器包、模型、贴图、动画、录音或 Frosty 本体。请使用自己拥有或获准使用的素材。
