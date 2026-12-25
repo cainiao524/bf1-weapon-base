@@ -38,6 +38,9 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 
 ## 按现象查证
 
+- 刀命中后切错动作、中文名称缺字、前置拒绝 `exempt` 或格式 5 报 `world` 时，查[近战条件与独立动作图](references/weapon-link.md#近战条件与独立动作图)。先核对管理器与隔离工具两份 DLL。
+- 拉栓不抛壳、换弹露出空壳或部署画面枪栓悬空时，查[拉栓抛壳与第三人称散件](references/reload-and-parts.md#拉栓抛壳与第三人称散件)。预览应叠加实际动作层并抽查帧间插值。
+
 | 现象或目标 | 优先检查 |
 | --- | --- |
 | 模型、贴图、手部、LOD、图标或掉枪异常 | [素材转换](references/assets.md)与[按 AK-50 基准验收](references/world-qa.md)。镜壳透面或碎边查[绕序、镜片与量化](references/world-qa.md#瞄具镜壳与镜片) |

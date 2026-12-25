@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.2"
+VERSION = "0.2beta"
 DLL = "BF1WeaponBase.dll"
 ARCHIVE = f"bf1-weapon-base-{VERSION}-with-skill.zip"
 SKILL = "skills/bf1-weapon-mod"

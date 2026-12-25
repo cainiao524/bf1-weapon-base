@@ -117,6 +117,11 @@ class Job(unittest.TestCase):
                                                              plugin={"build": "0.2 public"})):
             self.assertFalse(job.Review(self.root).run("files")["errors"])
 
+        for build, passes in [("0.2 public", False), ("0.3-lab1 Knife", False), ("0.2beta public", True)]:
+            response = dict(packages=[{}], errors=[], extensions=["exempt"], plugin={"build": build})
+            with patch.object(job, "evaluate", return_value=response):
+                self.assertEqual(not job.Review(self.root).run("files")["errors"], passes)
+
     def test_wrong_expectation_and_unknown_field(self):
         self.start()
         p=self.root/job.PROJECT

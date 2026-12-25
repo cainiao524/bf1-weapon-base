@@ -11,7 +11,7 @@ import zlib
 
 GID = {0xE614683A: 152, 0x13FC15F6: 88, 0xF8FF03E3: 200, 0x5554E672: 184}
 KIND = {0xE614683A: "RAW", 0x13FC15F6: "FRAM", 0xF8FF03E3: "DCT", 0x5554E672: "CURV"}
-SINGLE = {"format", "name", "template", "root", "preview", "class", "rounds"}
+SINGLE = {"format", "name", "template", "root", "preview", "class", "rounds", "exempt"}
 PREFIX = ("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.", "copy.", "pick.", "stage.")
 
 
@@ -50,6 +50,8 @@ def fields(text):
         name, value = (x.strip() for x in line.split("=", 1))
         if name not in SINGLE and not name.startswith(PREFIX):
             raise ValueError(f"line {number}: unknown field {name}")
+        if name == "exempt" and not value:
+            raise ValueError(f"line {number}: empty exempt")
         if name in out:
             raise ValueError(f"line {number}: {name} appears twice")
         out[name] = value

@@ -35,6 +35,7 @@ RULES = [
     ("ANT registrations", "D3"), ("map replacements", "D3"), ("alternate", "D4"), ("Alternate", "D4"),
     ("static primary", "D6"), ("duration", "D5"), ("retiming", "D5"), ("cannot parse extended", "A3"),
     ("Extended registrations", "A3"), ("plugin build", "A3"), ("reused", "I3"), ("shared handler writes", "J2"),
+    ("Inconsistent table and animation owners", "J2"), ("No supported firing entries", "F6"),
     ("confirm writer", "J2"), ("index", "B4"), ("mesh", "B4"),
 ]
 
@@ -86,7 +87,7 @@ def names_check(path, summary):
     return problems
 
 
-def menu_check(blob):
+def menu_check(blob, kit_item=False):
     """Return (private text keys, rows whose edit button is disabled, row count)."""
     keys, closed, rows = set(), 0, 0
     for line in blob.decode("utf-8-sig").splitlines():
@@ -94,8 +95,12 @@ def menu_check(blob):
             continue
         body = line[5:].split(";")[0].split(",")
         raw = bytes.fromhex(body[4])
-        keys.update(re.findall(r"(?:^|,)\d+:(ID_SP4_\w+)", line[5:].split(";")[0]))
-        if len(raw) == 144:  # UIWeaponDescription. Offset 127 is IsDeepCustomizable.
+        pattern = r"(?:^|,)\d+:(ID_P_(?:INAME|IDESC)_\w+)" if kit_item else r"(?:^|,)\d+:(ID_SP4_\w+)"
+        keys.update(re.findall(pattern, line[5:].split(";")[0]))
+        if kit_item:
+            wc.require(len(raw) == int(body[3]), "Invalid kit item length")
+            rows += 1
+        elif len(raw) == 144:  # UIWeaponDescription. Offset 127 is IsDeepCustomizable.
             rows += 1
             closed += raw[127] != 1
     return keys, closed, rows
@@ -142,10 +147,9 @@ def package_facts(path):
     named = {r["name"]: r for r in data if r["handler"]}
     kits = sum(n.startswith("gameplay/kits/") for n in named)
     add("G1", "ok" if kits == KITS else "look", f"兵种清单 {kits}/{KITS}")
-    lost = [n for n in ("persistence/inventory/inventory", "ui/metadata/uiweaponmetadata") if n not in named]
-    lost += [t for t in ("weaponsbundlecommon_networkregistry", "soldierpresentationsublevel_networkregistry")
+    melee = False
+    lost = [t for t in ("weaponsbundlecommon_networkregistry", "soldierpresentationsublevel_networkregistry")
              if not any(t in n for n in named)]
-    add("G2", "bad" if lost else "ok", "缺 " + "、".join(lost) if lost else "库存、菜单和两张注册表都有登记")
     chunks = {r["name"]: r for r in data if r["kind"] == "chunk"}
     blobs, waves, streams, weapons, meshes = [], Counter(), [], b"", []
     with path.open("rb") as f:
@@ -158,7 +162,10 @@ def package_facts(path):
                 meshes.append((r["name"], raw))
             if r["kind"] != "ebx":
                 continue
-            if r["name"].endswith("/weapon"):
+            is_melee = (r["name"].startswith("gameplay/gadgets/melee/") and
+                        b"MeleeWeaponData\0" in raw and b"SoldierWeaponBlueprint\0" in raw)
+            melee |= is_melee
+            if is_melee or r["name"].endswith("/weapon"):
                 weapons += raw
             if b"AntStateAsset\0" in raw:
                 streams += [d.get("ChunkSize") for k, _, d in decode(raw, {"AntStateAsset"}) if k == "AntStateAsset"]
@@ -197,10 +204,16 @@ def package_facts(path):
         orphan = [n for n in chunks if uuid.UUID(n).bytes_le not in whole and uuid.UUID(n).bytes not in whole]
         add("I4", "look" if orphan else "ok", f"没人引用的数据块 {len(orphan)}" + ("：" + "、".join(orphan[:3]) if orphan else ""))
         keys = set()
-        menu = named.get("ui/metadata/uiweaponmetadata")
+        table = "ui/metadata/uikititemmetadata" if melee else "ui/metadata/uiweaponmetadata"
+        lost += [n for n in ("persistence/inventory/inventory", table) if n not in named]
+        add("G2", "bad" if lost else "ok", "缺 " + "、".join(lost) if lost else "库存、菜单和两张注册表都有登记")
+        menu = named.get(table)
         if menu:
-            keys, closed, count = menu_check(wc.checked_read(f, menu, 4 << 20))
-            add("G3", "bad" if closed else ("ok" if count else "look"), f"改造按钮关闭的条目 {closed}/{count}")
+            keys, closed, count = menu_check(wc.checked_read(f, menu, 4 << 20), kit_item=melee)
+            if melee:
+                add("G3", "look" if keys and count else "bad", f"近战装备条目 {count}，回读装备槽与名称")
+            else:
+                add("G3", "bad" if closed else ("ok" if count else "look"), f"改造按钮关闭的条目 {closed}/{count}")
         texts = [r for r in data if r["name"].startswith("localization/") and r["name"].endswith("_loc")]
         gaps = []
         for r in texts:
@@ -221,15 +234,18 @@ def package_facts(path):
             wrong = [k for k in roots if bytes.fromhex(k) not in weapons]
             add("D2", "bad" if wrong or not roots else "ok",
                 "武器蓝图没有用到动画入口 " + "、".join(wrong) if wrong else "武器蓝图与动画入口一致")
+            reg = wc.registration(head)
+            if reg.get("exempt"):
+                add("A3", "look", "exempt=" + reg["exempt"] + " 需 0.2beta。合并后核对负条件及转换缓存")
             if fields.get("format") == "4":
-                reg = wc.registration(head)
                 plain = [k for k, v in reg["actions"].items() if v["codec"] != "RAW" and k not in reg["alternates"]]
                 add("D4", "bad" if plain else "ok", "四张特殊图缺 RAW 替代：" + "、".join(plain) if plain
                     else "非 RAW 片段都有 RAW 替代")
                 if any(k.startswith("mute.") for k in fields):
                     add("D8", "look", "屏蔽了 " + "、".join(k for k in fields if k.startswith("mute.")) + "，确认本枪确有断臂")
             else:
-                add("A3", "look", f"登记格式 {fields.get('format')}，需要前置 0.2 以上，0.1beta 不认识")
+                add("D3", "ok", f"格式 5 解析通过，{reg['routes']} 条选路，{reg['nodes']} 个节点，{reg['relocations']} 处重定位")
+                add("A3", "look", "格式 5 需 0.2 或 0.2beta，合并后逐图回读两套入口")
     return summary, owner, found
 
 

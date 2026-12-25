@@ -1,4 +1,4 @@
-# bf1 weapon base · 0.2
+# bf1 weapon base · 0.2beta
 
 [返回项目首页](../../README.md) · [下载与安装](../../README.md#玩家安装) · [武器包登记格式](REGISTRATION.md) · [更新记录](CHANGELOG.md)
 
@@ -12,11 +12,13 @@
 
 ## 升级
 
-从 0.1beta 升级时，关闭游戏和 Frosty，用新 DLL 覆盖 `Plugins` 里的旧文件，再重新应用。武器包不用更换。
+从 0.2 或 0.1beta 升级时，关闭游戏和 Frosty，用新 DLL 覆盖 `Plugins` 里的旧文件，再重新应用。武器包不用更换。
 
-从 Weapon Link 升级时，先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.2`，重新应用现有武器包。DLL 应直接放入插件目录，**Import Mod** 只用于导入武器包。
+从 Weapon Link 升级时，先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.2beta`，重新应用现有武器包。DLL 应直接放入插件目录，**Add Mod(s)** 只用于导入武器包。
 
 ## 冲突与回退
+
+- 使用 `exempt=Knife` 的包需要 0.2beta。回退到 0.2 前，请先停用这些包。
 
 - 新旧插件会争用同一组处理器，插件目录中只能保留一份。
 - 直接覆盖整份 `*_win32_antstate`、`Persistence/Inventory/Inventory`、`UI/MetaData/UIWeaponMetaData`、兵种清单或武器网络登记表的其他 Mod 可能造成冲突。逐个停用冲突包并重新应用。
@@ -25,12 +27,11 @@
 
 ## 验证范围
 
-0.2 沿用原有登记格式和三个处理器，新增[按状态选动作](REGISTRATION.md#按状态选动作02)。DLL 显示版本为 `0.2`，Windows 数字文件版本为 `0.2.0.0`，SHA-256 为 `1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4`。
+0.2beta 保留 0.2 的三个处理器和动作选择功能，并支持近战武器的排除条件。Windows 数字文件版本为 `0.2.0.1`，本次发布 DLL 的 SHA-256 为 `5f7e40930ee480f4d7e9db8248e19824980a6239b9239b5f4f86fbf45add20c7`。
 
-- **旧包兼容。** AK-50、JAK-12 和两个 RABBIT-31 的登记数据，分别用 0.1beta 和 0.2 合并到两份地图动画库及前端动画库，输出逐字节相同。
-- **与测试构建一致。** 0.2 与发布前的本机测试构建只差版本信息。同样的登记数据，包括使用 `copy.`、`pick.` 的霰弹枪和格式 5 的步枪，两者输出逐字节相同。
-- **游戏内。** 发布前的测试构建已与上述武器及霰弹枪、电锯一起进过游戏。0.2 这份 DLL 本身还没有进游戏。
-- **仍待验证。** `rounds=`、`stage.` 和格式 5 只做过离线合并。特殊地图 `MP_Giant`、`MP_Alps`、`MP_Blitz` 和 `MP_London` 仍需逐张进图。
+- 隔离合并 11 个包。短刀读回 148 张菜单等共用表、32 张地图和前端，逐图核对 4 条排除条件与缓存。
+- 格式 5 的步枪已核对 33 份动画库中的 25 个片段和武器晃动遮罩。
+- 本次公开 DLL 尚待实机验证。请分别测试拔刀、快速近战、命中、处决、游泳和其他玩家视角。
 
 ## 编译与测试
 
@@ -51,5 +52,5 @@
 在仓库根目录执行以下命令，可将已编译的 DLL 与技能整理到一个新目录。脚本只生成本地文件，不上传。
 
 ```powershell
-python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.2
+python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.2beta
 ```

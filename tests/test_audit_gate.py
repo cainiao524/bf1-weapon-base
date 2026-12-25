@@ -37,6 +37,16 @@ class Facts(unittest.TestCase):
         self.assertTrue(g.names_check(Path("Gun-0.4.13.fbmod"), dict(info, title="[0.4.12] Gun")))
         self.assertFalse(g.names_check(Path("Gun-0.4.13.fbmod"), dict(info, title="Gun")))
 
+    def test_kit_item_uses_melee_keys(self):
+        line = "item=1,3,100,144,{},12:ID_P_INAME_DEMO,20:ID_P_IDESC_DEMO;0/6/4/00"
+        blob = line.format(bytes(144).hex()).encode()
+        self.assertEqual(g.menu_check(blob, kit_item=True), ({"ID_P_INAME_DEMO", "ID_P_IDESC_DEMO"}, 0, 1))
+        with self.assertRaises(ValueError):
+            g.menu_check(line.format("00").encode(), kit_item=True)
+
+    def test_distinct_owner_is_reported(self):
+        self.assertEqual(g.classify("Inconsistent table and animation owners: tables=A, animations=B"), "J2")
+
     def test_edit_button_and_text_keys(self):
         row = bytearray(144)
         line = "format=1\nname=SP4_ABC\nitem=1,2,60,144,{},12:ID_SP4_ABC,32:ID_P_CAT_SMG;0/6/4/00\n"

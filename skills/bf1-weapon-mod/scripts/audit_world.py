@@ -463,7 +463,11 @@ def audit(path, opts):
             slots, capacities, unlocks, bolt_flags = 0, [], [], []
             for name, row in ebx.items():
                 if not (name.endswith("/weapon") or "/u_sp4_" in name):
-                    continue
+                    if not name.startswith("gameplay/gadgets/melee/"):
+                        continue
+                    data = read(row)
+                    if b"MeleeWeaponData\0" not in data or b"SoldierWeaponBlueprint\0" not in data:
+                        continue
                 fire = roots.get(name.rsplit("/", 1)[0] + "/audio/fire_spc")
                 for index, (kind, _, item) in enumerate(objects(read(row))):
                     if kind == "SoldierWeaponUnlockAsset":

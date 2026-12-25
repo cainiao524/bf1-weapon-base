@@ -2,7 +2,7 @@
 
 《战地 1》离线版新增武器的 Frosty 前置插件与制作技能。插件在应用 Mod 时合并兼容武器的动画、装备清单、菜单和本地化数据。每把枪可以单独启用。
 
-**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2/bf1-weapon-base-0.2-with-skill.zip) · [0.2 发行说明](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.2) · [SHA-256](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2/SHA256SUMS.txt)
+**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/bf1-weapon-base-0.2beta-with-skill.zip) · [0.2beta 发行说明](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.2beta) · [SHA-256](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/SHA256SUMS.txt)
 
 适用于 Frosty Mod Manager 1.0.6.3，已核对 BF1Offline 数据版本 1386013。只玩游戏时下载 DLL 即可。武器包需另行取得。
 
@@ -11,13 +11,15 @@
 1. 关闭游戏和 Frosty。如果装过 BF1 Weapon Link，将旧的 `BF1WeaponLink.dll` 移出 Frosty 的 `Plugins` 文件夹。请保留 `FsLocalizationPlugin.dll`。
 2. 将 `BF1WeaponBase.dll` 放入 `Plugins`。使用合并包时，文件在 `1-Plugin` 里。
 3. 重新打开 Frosty，进入 **Installed Plugins**。核对下表，并确认右侧显示勾号。
-4. 在 **Available Mods** 中使用 **Import Mod** 导入兼容的 `.fbmod`，应用后启动离线游戏。一次只启用同一把枪的一个版本。
+4. 在 **Available Mods** 中使用 **Add Mod(s)** 导入兼容的 `.fbmod`，应用后启动离线游戏。一次只启用同一把枪的一个版本。
 
 | Name | Author | Version |
 | --- | --- | --- |
-| bf1 weapon base | cainiao524 | 0.2 |
+| bf1 weapon base | cainiao524 | 0.2beta |
 
-从 0.1beta 升级时，用新的 `BF1WeaponBase.dll` 覆盖旧文件，再重新应用 Mod。武器包不用更换。
+新增近战武器可使用 [exempt=Knife](plugin/BF1WeaponBase/REGISTRATION.md#近战武器的排除条件) 同步原版刀的排除条件。旧版遇到这个字段会提示 `unknown field exempt`。
+
+从 0.2 或 0.1beta 升级时，用新的 `BF1WeaponBase.dll` 覆盖旧文件，再重新应用 Mod。武器包不用更换。
 
 `BF1WeaponLink.dll` 与新 DLL 会注册同一组处理器，不能同时启用。已有的 Weapon Link 0.4.0 格式武器包可继续使用。[冲突与回退](plugin/BF1WeaponBase/README.md#冲突与回退)
 
@@ -46,7 +48,7 @@ python -B .\skills\bf1-weapon-mod\scripts\audit_ant.py --help
 
 ## 安装 Codex 技能
 
-要使用最新制作经验，请下载[主分支源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)。0.2 合并包内的技能保留发布时的内容。解压后，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
+要使用最新制作经验，请下载[主分支源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)。0.2beta 合并包内的技能保留发布时的内容。解压后，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
@@ -67,7 +69,7 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 
 直接复制[任务卡](skills/bf1-weapon-mod/references/task-card.md)，让执行者按[完整制作步骤](skills/bf1-weapon-mod/references/complete-build.md)为每个包、瞄具和特殊功能建表。`weapon_job.py` 的 `inspect` 可以直接读现有成品。`init`、`seal` 和 `check` 用于登记和核对结果。报告按成品、合并、部署、对局区分，保留未知项。包、目标、证据变动会使相关记录失效。
 
-`audit_reload.py` 适用于已知五槽换弹图。`audit_motion.py` 对照同一版式的旧包和新包，检查刚性顶点权重与动作轨道变化。`weapon_job.py plugin` 按文件哈希识别 0.2、0.1beta 和旧的本机测试构建。遇到只在部分换弹中无声或枪栓漏件，先读[声音与联动](skills/bf1-weapon-mod/references/reload-and-parts.md)。
+`audit_reload.py` 适用于已知五槽换弹图。`audit_motion.py` 对照同一版式的旧包和新包，检查刚性顶点权重与动作轨道变化。`weapon_job.py plugin` 按文件哈希识别 0.2beta、0.2、0.1beta 和旧的本机测试构建。遇到只在部分换弹中无声或枪栓漏件，先读[声音与联动](skills/bf1-weapon-mod/references/reload-and-parts.md)。
 
 ## 查现用版本或修复旧枪
 

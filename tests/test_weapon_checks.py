@@ -34,6 +34,44 @@ class Registration(unittest.TestCase):
         self.assertTrue(wc.map_errors(["A", "a"], {}))
         self.assertFalse(wc.map_errors(["A", "C"], {"map_count": 2}))
 
+    def test_exempt_requires_compatible_build(self):
+        reg = wc.registration(message("exempt=Knife\n"))
+        self.assertEqual((reg["exempt"], reg["extensions"]), ("Knife", ["exempt"]))
+        for sha, errors in [(wc.PUBLIC, 1), (wc.RELEASE, 1), (wc.BETA, 0), (wc.KNIFE_LAB, 0)]:
+            result = dict(packages=[dict(animation={"registrations": {"one": reg}})], errors=[], warnings=[])
+            with patch.object(wc, "plugin_info", return_value={"sha256": sha, "build": "known"}):
+                wc.plugin_match(result, "f.dll")
+            self.assertEqual(len(result["errors"]), errors)
+        for bad in ("exempt=\n", "exempt=A\nexempt=B\n"):
+            with self.assertRaises(ValueError):
+                wc.registration(message(bad))
+
+    @staticmethod
+    def graph():
+        import base64
+        record = bytearray(112)
+        struct.pack_into(">8sII", record, 0, b"GD.DATAb", len(record), 108)
+        node = base64.b64encode(record).decode("ascii")
+        data = message(f"node.member={node}|48:state\nnode.first=clip|Pose\nnode.third={node}|52:first\n"
+                       f"bind.signal=1234|\nroute.Select=first\n")
+        return data.replace(b"format=4", b"format=5", 1).replace(b"template=Dummy", b"world="+b"b"*32, 1)
+
+    def test_native_and_anonymous_binding(self):
+        reg = wc.registration(self.graph())
+        self.assertEqual((reg["nodes"], reg["routes"], reg["relocations"]), (3, 1, 2))
+        self.assertEqual(reg["world"], "b"*32)
+        self.assertEqual(reg["extensions"], ["world"])
+
+    def test_bad_graph(self):
+        for old, new in [(b"format=5", b"format=4"), (b"b"*32, b"a"*32), (b"first=clip|Pose", b"first=clip|Missing"),
+                         (b"Select=first", b"Select=missing"), (b"52:first", b"52:third|52:state"),
+                         (b"52:first", b"108:member"), (b"48:state", b"48:missing"),
+                         (b"node.member", b"node.other"), (b"bind.signal", b"bind.state")]:
+            blob = self.graph()
+            self.assertIn(old, blob)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                wc.registration(blob.replace(old, new, 1))
+
     def test_valid(self):
         r = wc.registration(message())
         self.assertEqual(r["actions"]["Pose"]["codec"], "FRAM")

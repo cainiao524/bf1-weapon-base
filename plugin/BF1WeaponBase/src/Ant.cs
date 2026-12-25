@@ -11,7 +11,7 @@ public sealed class AntEntry {
     // clip label -> (stream key, ticks at 60 per second; 0 keeps the template's timing)
     public Dictionary<string,KeyValuePair<byte[],int>> Clips=new Dictionary<string,KeyValuePair<byte[],int>>();
     // format 2: take one selector from another stock weapon; reuse that weapon's class; loop points; time map and single time tags of a clip
-    public HashSet<string> Mute=new HashSet<string>(); public string Class; public Dictionary<string,byte[]> Alt=new Dictionary<string,byte[]>(); public Dictionary<string,string> Use=new Dictionary<string,string>(); public Dictionary<string,float[]> Loops=new Dictionary<string,float[]>(); public Dictionary<string,SortedDictionary<float,float>> Warps=new Dictionary<string,SortedDictionary<float,float>>(); public Dictionary<string,Dictionary<string,float[]>> Tags=new Dictionary<string,Dictionary<string,float[]>>();
+    public HashSet<string> Mute=new HashSet<string>(); public string Class, Exempt; public Dictionary<string,byte[]> Alt=new Dictionary<string,byte[]>(); public Dictionary<string,string> Use=new Dictionary<string,string>(); public Dictionary<string,float[]> Loops=new Dictionary<string,float[]>(); public Dictionary<string,SortedDictionary<float,float>> Warps=new Dictionary<string,SortedDictionary<float,float>>(); public Dictionary<string,Dictionary<string,float[]>> Tags=new Dictionary<string,Dictionary<string,float[]>>();
     static float F(string s){return float.Parse(s,System.Globalization.CultureInfo.InvariantCulture);}
     byte[] packed;
     /// The weapon's clips, in the same record form as a stock weapon stream. The registration carries them compressed behind its text.
@@ -32,6 +32,7 @@ public sealed class AntEntry {
             string k=line.Substring(0,i).Trim(), v=line.Substring(i+1).Trim();
             if(k=="name")e.Name=v; else if(k=="template")e.Template=v; else if(k=="preview")e.Preview=v; else if(k=="root")e.Root=Bin.Hex(v);
             else if(k.StartsWith("clip.")){var p=v.Split(',');e.Clips.Add(k.Substring(5),new KeyValuePair<byte[],int>(Bin.Hex(p[0]),p.Length>1?int.Parse(p[1]):0));}
+            else if(k=="exempt"){Bin.Need(e.Exempt==null&&v.Length>0,"invalid exempt");e.Exempt=v;}
             else if(k=="class")e.Class=v;
             else if(k.StartsWith("mute."))e.Mute.Add(k.Substring(5)); // mute.<layer>/<slot>: this weapon gets no movement from that slot
             else if(k.StartsWith("alt."))e.Alt.Add(k.Substring(4),Bin.Hex(v)); // RAW stand-in for levels that do not define the clip's own type
@@ -66,7 +67,10 @@ public static class Bin {
 /// <summary>Field offsets from the type table that every bank carries.</summary>
 public sealed class Schema{
     readonly Dictionary<uint,Dictionary<string,int>> at=new Dictionary<uint,Dictionary<string,int>>();
-    public Schema(byte[] d,int rf){int n=(int)Bin.U(d,rf+20);for(int k=0;k<n;k++){int o=rf+16+(int)Bin.U(d,rf+28+8*k),z=(int)Bin.U(d,o+16),st=o+z;var f=new Dictionary<string,int>();for(int j=0;j<(z-32)/32;j++){int p=o+32+32*j,q=st+(int)Bin.U(d,p+12),e=q;while(d[e]!=0)e++;f[Encoding.ASCII.GetString(d,q,e-q)]=(int)Bin.U(d,p+8);}at[Bin.U(d,o+28)]=f;}}
+    readonly Dictionary<uint,string> types=new Dictionary<uint,string>();
+    public string TypeName(uint t){string name;return types.TryGetValue(t,out name)?name:"";}
+    public Schema(byte[] d,int rf){int n=(int)Bin.U(d,rf+20);for(int k=0;k<n;k++){int o=rf+16+(int)Bin.U(d,rf+28+8*k),z=(int)Bin.U(d,o+16),st=o+z;var f=new Dictionary<string,int>();for(int j=0;j<(z-32)/32;j++){int p=o+32+32*j,q=st+(int)Bin.U(d,p+12),e=q;while(d[e]!=0)e++;f[Encoding.ASCII.GetString(d,q,e-q)]=(int)Bin.U(d,p+8);}at[Bin.U(d,o+28)]=f;
+        int last=st+1;while(d[last]!=0)last++;types[Bin.U(d,o+28)]=Encoding.ASCII.GetString(d,st+1,last-st-1);}}
     public bool Has(uint type){return at.ContainsKey(type);}
     /// Offset of a field in a record, following the inherited parts. -1 if the type does not have it.
     public int Find(byte[] r,string name){int off=0;while(true){Dictionary<string,int> f;int v;if(!at.TryGetValue(Bin.U(r,off+36),out f))return -1;if(f.TryGetValue(name,out v))return off+48+v;if(!f.TryGetValue("__base",out v))return -1;int next=(int)Bin.U(r,off+48+v+4);if(next<=off)return -1;off=next;}}
@@ -98,6 +102,29 @@ public static class AntBank {
         var fix=new List<uint>(); for(int i=0;i<nrel;i++)fix.Add(U(r,rel+4+4*i)); if(add){Need(!fix.Contains(40),"relocation");fix.Add(40);fix.Sort();}
         P(o,end,(uint)fix.Count); for(int i=0;i<fix.Count;i++)P(o,end+4+4*i,fix[i]);
         P(o,48,(uint)v.Length);P(o,52,(uint)v.Length);P(o,56,0);P(o,60,(uint)(start-16));P(o,12,(uint)end);P(o,8,(uint)o.Length); return o;
+    }
+    // Move only a reference or UInt16 vector. Offsets are relative to the 16-byte header.
+    // Nested vectors (the state flow cache) keep their pointer slots in place.
+    static byte[] AppendVector(byte[] r,int f,int stride,uint value){
+        int rel=checked((int)U(r,12)),count=checked((int)U(r,rel));
+        Need(f>=48&&f+16<=rel&&rel+4+4*count==r.Length,"vector header");
+        int n=checked((int)U(r,f)),old=Ptr(r,f+8);
+        Need(n==U(r,f+4)&&U(r,f+8)==0&&(n==0||old>=48&&old+(long)n*stride<=rel),"vector bounds");
+        var fix=new List<uint>();
+        for(int i=0;i<count;i++)fix.Add(U(r,rel+4+4*i));
+        uint slot=(uint)(f+8-16);
+        Need(fix.Contains(slot)==(n!=0),"vector relocation");
+        if(n==0){fix.Add(slot);fix.Sort();}
+        int start=(rel+7)&~7, tail=checked(start+n*stride), end=(tail+stride+7)&~7;
+        byte[] b=new byte[end+4+fix.Count*4];
+        Buffer.BlockCopy(r,0,b,0,rel);
+        if(n!=0)Buffer.BlockCopy(r,old,b,start,n*stride);
+        if(stride==16)P(b,tail,value);
+        else{Need(stride==2&&value<=65535,"transition condition index");b[tail]=(byte)(value>>8);b[tail+1]=(byte)value;}
+        P(b,f,(uint)n+1);P(b,f+4,(uint)n+1);P(b,f+12,(uint)(start-16));
+        P(b,8,(uint)b.Length);P(b,12,(uint)end);P(b,end,(uint)fix.Count);
+        for(int i=0;i<fix.Count;i++)P(b,end+4+4*i,fix[i]);
+        return b;
     }
     static int SelfField(uint ty){return ty==ATTR||ty==MEMBER?72:ty==PLAYER?104:88;}
     // Clip types: offset of the record's own id. The eight bytes before it point to the part that names the channel list.
@@ -391,8 +418,59 @@ public static class AntBank {
             added.Add(SetVec(r,Enumerable.Repeat(child,columns).Concat(weapons.Select(w=>w.Mute.Contains(spot)?still:child)).ToArray())); P(host,cell,id); edits[at0]=host; Need(end+(uint)added.Count==next,"record ids");
         }
         if(newMembers.Count>0){edits[en]=SetVec(enumRec,members.Concat(newMembers).ToArray()); foreach(var c in choosers)edits[c]=SetVec(Rec(c),rows[c].Concat(cells[c].Where(z=>z!=0)).ToArray());}
+        int conditionLinks=0;
+        if(!frontend && weapons.Any(x=>x.Exempt!=null)){
+            var pairs=new List<uint>();var nodes=new List<uint>();
+            for(uint id=F;id<end;id++){
+                string t=schema.TypeName(Typ(id));
+                if(t=="EnumerationEnumeratorPair"||t=="EnumerationEnumeratorPairAsset")pairs.Add(id);
+                if(t=="StateFlowNodeControllerAsset"||t=="StateFlowTransitionAsset")nodes.Add(id);
+            }
+            for(int w=0;w<weapons.Count;w++){
+                var weapon=weapons[w];if(weapon.Exempt==null)continue;
+                int col=Column(weapon.Exempt);
+                uint original=members.Single(x=>Field(x,104)==col);
+                var copies=new Dictionary<uint,uint>();
+                foreach(uint id in pairs){
+                    var pair=Rec(id);if(schema.Ref(pair,"Enumerator")!=original)continue;
+                    Need(schema.Ref(pair,"__guid")==id&&schema.Ref(Rec(schema.Ref(pair,"GameStateEnumeration")),"EnumerationAsset")==en,"exempt pair");
+                    P(pair,schema.Find(pair,"__guid"),next);P(pair,schema.Find(pair,"Enumerator"),newMembers[w]);
+                    copies.Add(id,next++);added.Add(pair);
+                }
+                int rules=0,cached=0;
+                foreach(uint id in nodes){
+                    byte[] r=edits.ContainsKey(id)?edits[id]:Rec(id);
+                    bool changed=false;
+                    foreach(string field in new[]{"EntryConditionsRequiredFalse","ConditionsRequiredFalse","AllTransitionConditions"}){
+                        uint[] v=schema.Refs(r,field);
+                        foreach(uint old in v.Where(copies.ContainsKey).Distinct()){
+                            uint index=U(r,schema.Find(r,field));
+                            r=AppendVector(r,schema.Find(r,field),16,copies[old]);conditionLinks++;changed=true;
+                            if(field!="AllTransitionConditions")rules++;
+                            else{
+                                // BF1 pads FlattenedTransitionData (68 bytes) to an 8-byte stride.
+                                int f=schema.Find(r,"FlattenedTransitions"),baseAt=Ptr(r,f+8);
+                                int oldIndex=Array.IndexOf(v,old),hits=0;
+                                for(int j=0;j<U(r,f);j++){
+                                    int vf=baseAt+72*j+16,q=Ptr(r,vf+8);
+                                    for(int k=0;k<U(r,vf);k++){
+                                        if((r[q+2*k]*256+r[q+2*k+1])!=oldIndex)continue;
+                                        r=AppendVector(r,vf,2,index);hits++;break;
+                                    }
+                                }
+                                Need(hits>0,"exempt: missing negative cache index on "+schema.Name(r));cached+=hits;
+                            }
+                            if(reports!=null)reports.Last(x=>x.Weapon==weapon.Name).Notes.Add("exempt "+schema.Name(r)+" #"+id.ToString("x")+" "+field);
+                        }
+                    }
+                    if(changed)edits[id]=r;
+                }
+                Need(rules>0&&cached>0,weapon.Name+": no exclusion rules for "+weapon.Exempt);
+                Need(end+(uint)added.Count==next,"exempt record ids");
+            }
+        }
         int addBytes=added.Sum(x=>x.Length),grow=edits.Sum(x=>x.Value.Length-(int)Field(x.Key,8)),n=added.Count;
-        int links=0; foreach(var r in added){if(ClipId.ContainsKey(U(r,36))){links+=2;continue;}int e=(int)U(r,12);for(int o=48;o+4<=e;o+=4){uint v=U(r,o);if(v>=F&&v<next)links++;}}
+        int links=conditionLinks; foreach(var r in added){if(ClipId.ContainsKey(U(r,36))){links+=2;continue;}int e=(int)U(r,12);for(int o=48;o+4<=e;o+=4){uint v=U(r,o);if(v>=F&&v<next)links++;}}
         var sorted=keys.OrderBy(x=>x.Key,new Bin.SignedOrder()).ToList(); int cap=((int)low+1+63)/64*64;
         int headLen=60+20*sorted.Count+12*cap; var o2=new byte[headLen+(d.Length-st)+addBytes+grow]; Buffer.BlockCopy(d,0,o2,0,60);
         int at=60; foreach(var k in sorted){Buffer.BlockCopy(k.Key,0,o2,at,16);Buffer.BlockCopy(BitConverter.GetBytes(k.Value),0,o2,at+16,4);at+=20;}

@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
+import base64
 import re
 import struct
 import uuid
@@ -25,7 +26,9 @@ SOUND_LIST = h32("chunks")  # Frosty adds only chunks in this pseudo-bundle to c
 MERGED = {("res", REGISTER), ("ebx", TABLE), ("ebx", TEXT)}
 FAILURES = audit_reload.ERRORS + (RuntimeError, zipfile.BadZipFile)
 PUBLIC = "3e9562d0b1f1ae780e0f50634ef2894006c599ad6cb3eaa4136a8f48a4e2d263"
-RELEASE = "1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4"  # 0.2: public, knows every extended field
+RELEASE = "1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4"  # 0.2 before exempt
+BETA = "5f7e40930ee480f4d7e9db8248e19824980a6239b9239b5f4f86fbf45add20c7"
+KNIFE_LAB = "675070ad3a04fef9bce419fca3bcb202acfafa6a14c3354af8e6e7cec5d5f588"
 BRANCH = "2fe7ac36840b12f6febb18e17ccdb7895139b789cf06a4ec568459bfdf37180e"
 
 
@@ -37,11 +40,12 @@ def plugin_info(path):
         f.seek(0)
         sha = digest(f)
     return dict(file=path.name, sha256=sha,
-                build={PUBLIC: "0.1beta public", RELEASE: "0.2 public", BRANCH: "0.1beta local Mosin extension"}.get(sha, "unknown"))
+                build={BETA: "0.2beta public", KNIFE_LAB: "0.3-lab1 Knife",
+                       PUBLIC: "0.1beta public", RELEASE: "0.2 public", BRANCH: "0.1beta local Mosin extension"}.get(sha, "unknown"))
 
 
 def extension_keys(entries):
-    return sorted(k for k in entries if k == "rounds" or k.startswith(("copy.", "pick.", "stage.")))
+    return sorted(k for k in entries if k in ("rounds", "exempt", "world") or k.startswith(("copy.", "pick.", "stage.")))
 
 
 def plugin_match(result, plugin):
@@ -51,7 +55,11 @@ def plugin_match(result, plugin):
     result["extensions"] = keys
     if plugin is not None:
         which = result["plugin"] = plugin_info(Path(plugin))
-        if which["sha256"] == PUBLIC and keys:
+        if "exempt" in keys and which["sha256"] in (PUBLIC, RELEASE, BRANCH):
+            result["errors"].append("Old plugin cannot parse extended field exempt. Use 0.2beta")
+        elif "world" in keys and which["sha256"] == BRANCH:
+            result["errors"].append("Mosin test plugin cannot parse extended format 5. Use 0.2beta")
+        elif which["sha256"] == PUBLIC and keys:
             result["errors"].append("Public 0.1beta cannot parse extended registrations, use 0.2: "+", ".join(keys))
         elif which["build"] == "unknown":
             result["warnings"].append("Unknown plugin build. Check the parser and validate a real merge")
@@ -80,8 +88,54 @@ def raw_motion(data, record):
     return changed, held
 
 
+def native_graph(entries):
+    """Check format 5 symbol references without requiring a BF1 asset bank."""
+    world = guid(entries["world"])
+    require(world != guid(entries["root"]), "Duplicate first/third-person root")
+    symbols = {"enum", "state"}
+    nodes = {}
+    routes = {}
+    for key, value in entries.items():
+        kind, _, sym = key.partition(".")
+        if kind == "route":
+            require(sym, "Empty selector")
+            routes[sym] = value
+        if kind not in ("bind", "motion", "node"):
+            continue
+        require(sym and sym not in symbols, f"Invalid or duplicate symbol {sym}")
+        symbols.add(sym)
+        if kind == "bind":
+            require(re.fullmatch(r"(?:0|[1-9a-f][0-9a-f]{0,7})\|[^|]*", value), f"Invalid {key}")
+        elif kind == "motion":
+            require(re.fullmatch(r"(?:[0-9a-fA-F]{1,8},){2}(?:[0-9]+,){3}[0-9a-fA-F]{1,8}", value), f"Invalid {key}")
+        else:
+            nodes[sym] = value
+    require({"member", "first", "third"} <= nodes.keys() and routes, "Incomplete format 5 graph")
+    for key, sym in routes.items():
+        require(sym in symbols, f"Unbound route {key}: {sym}")
+    count = 0
+    for sym, value in nodes.items():
+        record, *refs = value.split("|")
+        if record == "clip":
+            require(len(refs) == 1 and "clip."+refs[0] in entries, f"Unbound clip in {sym}")
+            continue
+        buf = base64.b64decode(record, validate=True)
+        require(len(buf) >= 52 and buf[:8] == b"GD.DATAb" and audit_ant.u(buf, 8) == len(buf)
+                and 48 <= audit_ant.u(buf, 12) < len(buf), f"Bad node {sym}")
+        used = set()
+        for ref in refs:
+            off, sep, dest = ref.partition(":")
+            require(sep and off.isdecimal() and dest in symbols, f"Unbound relocation {sym}/{ref}")
+            i = int(off)
+            require(48 <= i <= audit_ant.u(buf, 12)-4 and not audit_ant.u(buf, i)
+                    and i not in used, f"Invalid relocation {sym}/{off}")
+            used.add(i)
+            count += 1
+    return dict(world=world, routes=len(routes), nodes=len(nodes), relocations=count)
+
+
 def registration(blob, raw=False):
-    """Parse the format=4 handler. This transport can append alt records beyond the standalone count."""
+    """Parse format 4 and native format 5. This transport can append alt records beyond the standalone count."""
     header, split, packed = blob.partition(b"\0")
     require(split and 0 < len(header) <= 1 << 20 and packed, "Missing ANT header/data delimiter")
     entries = {}
@@ -90,12 +144,17 @@ def registration(blob, raw=False):
             continue
         key, eq, value = (q.strip() for q in line.partition("="))
         require(eq and key and key not in entries and value, "Malformed or repeated ANT declaration")
-        require(key in {"name", "format", "template", "root", "preview", "class", "rounds"}
+        require(key in {"name", "format", "template", "root", "preview", "class", "rounds", "exempt", "world"}
                 or key.startswith(("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.",
-                                   "copy.", "pick.", "stage.")), f"Unsupported ANT field {key}")
+                                   "copy.", "pick.", "stage.", "node.", "route.", "bind.", "motion.")), f"Unsupported ANT field {key}")
         entries[key] = value
-    require(entries.get("format") == "4" and entries.get("name") and entries.get("template"),
-            "Not a BF1 Weapon Base format=4 registration")
+    fmt = entries.get("format")
+    require(entries.get("name") and fmt in ("4", "5"), "Unsupported BF1 Weapon Base registration")
+    native = any(k == "world" or k.startswith(("node.", "route.", "bind.", "motion.")) for k in entries)
+    require((fmt == "4" and entries.get("template") and not native)
+            or (fmt == "5" and "world" in entries and "template" not in entries),
+            "Template and native fields do not match the format")
+    graph = native_graph(entries) if native else {}
     root = guid(entries["root"])
     inflater = zlib.decompressobj(-15)
     data = inflater.decompress(packed, audit_ant.LIMIT+1)
@@ -166,7 +225,8 @@ def registration(blob, raw=False):
     used = {q["key"] for q in actions.values()} | set(backups.values())
     if set(records)-used:
         warnings.append(f"{len(set(records)-used)} unreferenced clip records")
-    result = dict(owner=entries["name"], template=entries["template"], root=root,
+    result = dict(owner=entries["name"], template=entries.get("template"), root=root, format=fmt,
+                  exempt=entries.get("exempt"), **graph,
                   actions=actions, alternates=backups, records=len(records), warnings=warnings,
                   extensions=extension_keys(entries))
     if raw:
@@ -264,14 +324,17 @@ def read_owners(path, records, expected):
     if not maps:
         errs.append("No Weapon Base level registrations, check route or missing animation entry")
     if not tables or len({v["owner"] for v in registrations.values()} | tables) != 1:
-        errs.append("Inconsistent table and animation owners")
+        errs.append("Inconsistent table and animation owners: tables=" + repr(sorted(tables)) +
+                    ", animations=" + repr(sorted({v["owner"] for v in registrations.values()})))
     if len({v["root"] for v in registrations.values()}) > 1:
         warnings.append("More than one animation root in the same package")
     errs.extend(map_errors(maps, expected))
     if maps and not any("/frontend/" in k for k in maps):
         warnings.append("No frontend registration, check the preview path")
     for reg in registrations.values():
-        keys["ant_root", reg["root"]] = reg["owner"]
+        register(("ant_root", reg["root"]), reg["owner"])
+        if reg.get("world"):
+            register(("ant_root", reg["world"]), reg["owner"])
         keys["owner", reg["owner"].casefold()] = reg["owner"]
         for v in [d["key"] for d in reg["actions"].values()] + list(reg["alternates"].values()):
             keys["clip", v] = reg["owner"]

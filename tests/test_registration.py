@@ -60,6 +60,13 @@ class RegistrationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "has no clip.New"):
             reg.check(reg.fields(TEXT + "copy.New=Fire\n"), reg.clips(DATA))
 
+    def test_exempt(self):
+        extra = "exempt=Knife\n"
+        self.assertEqual(reg.unpack(reg.pack(TEXT+extra, DATA)), (TEXT+extra, DATA))
+        for bad in ("exempt= \n", extra+extra):
+            with self.assertRaises(ValueError):
+                reg.fields(TEXT+bad)
+
     def test_bad_stream(self):
         with self.assertRaises(ValueError):
             reg.clips(DATA[:-1])
