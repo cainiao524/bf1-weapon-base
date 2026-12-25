@@ -113,6 +113,9 @@ class Job(unittest.TestCase):
         from unittest.mock import patch
         with patch.object(job, "evaluate", return_value=dict(packages=[{}], errors=[], extensions=["rounds"])):
             self.assertTrue(job.Review(self.root).run("files")["errors"])
+        with patch.object(job, "evaluate", return_value=dict(packages=[{}], errors=[], extensions=["rounds"],
+                                                             plugin={"build": "0.2 public"})):
+            self.assertFalse(job.Review(self.root).run("files")["errors"])
 
     def test_wrong_expectation_and_unknown_field(self):
         self.start()

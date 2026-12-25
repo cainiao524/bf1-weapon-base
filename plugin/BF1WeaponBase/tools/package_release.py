@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.1beta"
+VERSION = "0.2"
 DLL = "BF1WeaponBase.dll"
 ARCHIVE = f"bf1-weapon-base-{VERSION}-with-skill.zip"
 SKILL = "skills/bf1-weapon-mod"
@@ -54,7 +54,7 @@ def collect(dll: Path) -> dict[str, bytes]:
     for path in ("plugin/BF1WeaponBase/build.ps1", "plugin/BF1WeaponBase/templates.json",
                  "plugin/BF1WeaponBase/src", "plugin/BF1WeaponBase/tools"):
         relative = path.split("/", 2)[-1]
-        url = "https://github.com/cainiao524/bf1-weapon-base/blob/0.1beta/" + path
+        url = f"https://github.com/cainiao524/bf1-weapon-base/blob/{VERSION}/" + path
         for name in ("plugin/BF1WeaponBase/README.md", "plugin/BF1WeaponBase/REGISTRATION.md"):
             files[name] = files[name].replace(("](" + relative).encode(), ("](" + url).encode())
         files["README.md"] = files["README.md"].replace(("](" + path).encode(), ("](" + url).encode())

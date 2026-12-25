@@ -20,6 +20,10 @@ DOC = Path(__file__).resolve().parents[1]/"references"/"pitfalls.md"
 LANGS = 13
 KITS = 144
 QUIET = -6.0  # A 0.47 peak (-6.6 dBFS) reload was reported as clearly too quiet in game.
+MESH = 0x49b156d4
+CATALOG = 0x5c4c462d  # The "chunks" bundle: listed here only means loaded on demand.
+STREAMED, RESIDENT = 0x40, 0x41  # Per-LOD flags, 20 bytes before the chunk GUID.
+WORLD_MB = 2.0  # Reference line for one gun, not an engine limit. Largest stock resident world mesh is about 0.28 MB.
 MARK = {"ok": "通过", "bad": "失败", "look": "复核", "skip": "未查"}
 # Existing audit messages mapped to pitfall IDs. First match wins, anything else is Z1.
 RULES = [
@@ -97,6 +101,33 @@ def menu_check(blob):
     return keys, closed, rows
 
 
+def mesh_check(meshes, chunks):
+    """Compare each LOD's flag with where its chunk is stored. Return (problems, resident world MB by mesh, LOD count)."""
+    problems, resident, seen = [], Counter(), 0
+    ids = {uuid.UUID(n).bytes_le: c for n, c in chunks.items()}
+    for name, c in chunks.items():
+        if set(c["bundles"]) == {CATALOG} and c["flags"] != 2:
+            problems.append(f"数据块 {name[:8]} 只列在 chunks，flags 是 {c['flags']}，合并后只有条目没有数据")
+    for name, head in meshes:
+        lod = 0
+        for at in range(24, len(head)-15, 4):
+            c = ids.get(head[at:at+16])
+            if not c:
+                continue
+            flag, = struct.unpack_from("<I", head, at-20)
+            bundled = any(b != CATALOG for b in c["bundles"])
+            short = "/".join(name.split("/")[-2:])
+            if flag not in (STREAMED, RESIDENT):
+                problems.append(f"{short} LOD{lod} 标志 {flag:#x} 不认识")
+            elif bundled == (flag == STREAMED):
+                problems.append(f"{short} LOD{lod} 标成{'按需载入，数据却放在常驻分包' if bundled else '常驻，数据却只在总目录'}")
+            if bundled and "1p" not in name.rsplit("/", 1)[-1]:
+                resident[short] += c["size"]/2**20
+            lod += 1
+        seen += lod
+    return problems, resident, seen
+
+
 def package_facts(path):
     """Checks that need the payloads but no knowledge of the individual weapon."""
     found = []
@@ -116,13 +147,15 @@ def package_facts(path):
              if not any(t in n for n in named)]
     add("G2", "bad" if lost else "ok", "缺 " + "、".join(lost) if lost else "库存、菜单和两张注册表都有登记")
     chunks = {r["name"]: r for r in data if r["kind"] == "chunk"}
-    blobs, waves, streams, weapons = [], Counter(), [], b""
+    blobs, waves, streams, weapons, meshes = [], Counter(), [], b"", []
     with path.open("rb") as f:
         for r in data:
             if r["handler"] or r["kind"] not in ("ebx", "res"):
                 continue
             raw = payload(f, r)
             blobs.append(raw)
+            if r["kind"] == "res" and r["type"] == MESH:
+                meshes.append((r["name"], raw))
             if r["kind"] != "ebx":
                 continue
             if r["name"].endswith("/weapon"):
@@ -149,6 +182,11 @@ def package_facts(path):
                 peak = max(p["peak_dbfs"] for p in parts)
                 if "reload" in r["name"] and peak < QUIET:
                     add("F5", "look", f"{short}: 峰值 {peak} dBFS，换弹声可能太小")
+        wrong, resident, lods = mesh_check(meshes, chunks)
+        total = sum(resident.values())
+        add("B10", "bad" if wrong else ("look" if not lods or total > WORLD_MB else "ok"),
+            "；".join(wrong[:6]) if wrong else f"网格 {lods} 档的标志与存放位置一致，世界模型常驻 {total:.2f} MB" +
+            ("，最大 " + "、".join(f"{n} {v:.2f}" for n, v in resident.most_common(3)) if total > WORLD_MB else ""))
         add("F4", "ok" if waves["可解码"] and not waves["无法解码"] else "look",
             "声音 " + "，".join(f"{k} {v}" for k, v in waves.items()) if waves else "包内没有自带声音")
         if streams:
@@ -191,7 +229,7 @@ def package_facts(path):
                 if any(k.startswith("mute.") for k in fields):
                     add("D8", "look", "屏蔽了 " + "、".join(k for k in fields if k.startswith("mute.")) + "，确认本枪确有断臂")
             else:
-                add("A3", "look", f"登记格式 {fields.get('format')}，公测前置不认识，必须配套专用前置")
+                add("A3", "look", f"登记格式 {fields.get('format')}，需要前置 0.2 以上，0.1beta 不认识")
     return summary, owner, found
 
 

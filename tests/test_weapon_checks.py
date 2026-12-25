@@ -57,7 +57,7 @@ class Registration(unittest.TestCase):
         def result():
             return dict(packages=[dict(animation=dict(registrations={"one":{"extensions":ext}}))],
                         errors=[],warnings=[])
-        for sha, expected in [(wc.PUBLIC, 1),(wc.BRANCH,0)]:
+        for sha, expected in [(wc.PUBLIC, 1),(wc.RELEASE, 0),(wc.BRANCH,0)]:
             r = result()
             with patch.object(wc,"plugin_info",return_value={"sha256":sha,"build":"tested"}):
                 wc.plugin_match(r,"f.dll")

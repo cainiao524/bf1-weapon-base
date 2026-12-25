@@ -273,8 +273,9 @@ class Review:
 
     def run(self, level):
         result = evaluate(self.parts, route=self.p["route"], archive=self.archive, plugin=self.plugin)
-        if "public_base" in self.p["features"] and result["extensions"]:
-            result["errors"].append("目标公测版 0.1beta 不支持这些登记字段，请检查公测兼容性目标和导出内容。")
+        if ("public_base" in self.p["features"] and result["extensions"]
+                and result.get("plugin", {}).get("build") != "0.2 public"):
+            result["errors"].append("这些登记字段需要公开版前置 0.2，0.1beta 不支持。请用 --plugin 指定 0.2 的 DLL 再检查。")
         # Inputs must be unchanged since the package scan. Receipts use the same digests.
         for (path, _), package in zip(self.parts, result["packages"]):
             if "package" in package and self.sha(path) != package["package"]["sha256"]:
@@ -378,7 +379,7 @@ def parser():
     form_cmd = commands.add_parser("form", help="编辑目标后生成另一份空白表，保留旧表")
     seal = commands.add_parser("seal", help="登记表中已填写的实际证据")
     check = commands.add_parser("check", help="读回成品和证据，定位下一项")
-    plugin = commands.add_parser("plugin", help="只读核对前置哈希，区分两份 0.1beta")
+    plugin = commands.add_parser("plugin", help="只读核对前置哈希，识别 0.2、0.1beta 和旧测试构建")
     plugin.add_argument("files", nargs="+", type=Path)
     for sub in (init, check, seal, form_cmd):
         sub.add_argument("dir", type=Path, help="独立的任务目录")

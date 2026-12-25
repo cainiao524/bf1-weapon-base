@@ -55,6 +55,11 @@ class RegistrationTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reg.fields(bad)
 
+    def test_copied_player_needs_its_own_clip(self):
+        reg.fields(TEXT + "rounds=1:Fire,0:Fire\npick.bolt/Fire=last\nstage.Fire=10,20\n")
+        with self.assertRaisesRegex(ValueError, "has no clip.New"):
+            reg.check(reg.fields(TEXT + "copy.New=Fire\n"), reg.clips(DATA))
+
     def test_bad_stream(self):
         with self.assertRaises(ValueError):
             reg.clips(DATA[:-1])

@@ -10,14 +10,15 @@
 | 新增武器，且要和其他武器包共存 | 用前置外挂，一把枪一个包 |
 | 已有整份地图动画库的大包 | 两者不能同时启用 |
 
-## 区分两份同名的前置
+## 核对前置版本
 
-Frosty 界面都可显示 `0.1beta`。读实际启动的管理器下的 `Plugins/BF1WeaponBase.dll`，再读隔离合并用的副本。两者可以不同。以下为 2026-12-24 核对过的两个构建，不能据此判断其他同名 DLL。
+新武器用公开版 0.2。读实际启动的管理器下的 `Plugins/BF1WeaponBase.dll`，再读隔离合并用的副本，两者可能不同。旧的本机测试构建也显示 `0.1beta`，要按哈希识别。
 
 | 构建 | 文件字节数 | SHA-256 |
 | --- | ---: | --- |
-| [GitHub 公测版](https://github.com/cainiao524/bf1-weapon-base/blob/main/plugin/BF1WeaponBase/REGISTRATION.md) | 43,520 | `3e9562d0b1f1ae780e0f50634ef2894006c599ad6cb3eaa4136a8f48a4e2d263` |
-| 本机莫辛测试分支 | 68,608 | `2fe7ac36840b12f6febb18e17ccdb7895139b789cf06a4ec568459bfdf37180e` |
+| [公开版 0.2](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.2) | 72,704 | `1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4` |
+| [公开版 0.1beta](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.1beta) | 43,520 | `3e9562d0b1f1ae780e0f50634ef2894006c599ad6cb3eaa4136a8f48a4e2d263` |
+| 旧的本机测试构建 | 68,608 | `2fe7ac36840b12f6febb18e17ccdb7895139b789cf06a4ec568459bfdf37180e` |
 
 在本技能目录下，`$dll` 指实际文件，`$pack` 指成品 fbmod。只读检查无需加载 DLL。
 
@@ -26,7 +27,7 @@ python -B -X utf8 .\scripts\weapon_job.py plugin $dll
 python -B -X utf8 .\scripts\weapon_job.py inspect --plugin $dll $pack
 ```
 
-公测版已支持片段、时间标记、循环、指定控制器和地图备用记录等常用登记。测试分支扩展了 `Ant.cs` 的动作选择逻辑。
+0.1beta 已支持片段、时间标记、循环、指定控制器和地图备用记录等常用登记。0.2 增加下列动作选择写法，完整语法见[登记格式](https://github.com/cainiao524/bf1-weapon-base/blob/main/plugin/BF1WeaponBase/REGISTRATION.md)。
 
 | 扩展写法 | 实际用途 | 要核对的限制 |
 | --- | --- | --- |
@@ -35,7 +36,7 @@ python -B -X utf8 .\scripts\weapon_job.py inspect --plugin $dll $pack
 | `pick.<选择器>/<片段>` | 按剩弹、末发、模式、开镜、姿态、奔跑、架设等状态选择换弹、拉栓等动作。 | 依赖实际模板信号。逗号表示同时满足，竖线表示任选其一。检查冲突、遗漏、特殊弹分支及组合总数。 |
 | `stage.<片段>` | 设置换弹中断后的分段续接点。 | 模板要有对应数量的阶段标记，时间递增。另核对音效、弹量结算和部件显隐。 |
 
-**交付判断**　依赖扩展写法时须明示前置构建。只使用公测登记时，仍应以同一组包分别合并并回读目标动作。未知哈希应按实际源码和合并结果判断。前置本身不附带武器、瞄具、贴图或新录音，也不会自动修复某把枪的声音时间点。
+**交付判断**　依赖扩展写法时须注明需要前置 0.2。只用常用登记时，仍应以同一组包分别合并并回读目标动作。未知哈希应按实际源码和合并结果判断。前置本身不附带武器、瞄具、贴图或新录音，也不会自动修复某把枪的声音时间点。
 
 RABBIT-31 0.2.9 的普通与快手均未用这些扩展。在相同五包顺序下，两份前置的该枪 514 项私有资源与 33 个动画库回读结果相同。此结论限该版本及该次组合，不能代替实机听感或证明其他包兼容。
 

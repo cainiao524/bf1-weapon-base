@@ -1,6 +1,7 @@
 ﻿# 编译 BF1WeaponBase.dll。需要 .NET Framework 4.x 自带的编译器和一份 Frosty Mod Manager 1.0.6.3。
-param([Parameter(Mandatory)][string]$Frosty,[string]$Out=(Join-Path $PSScriptRoot 'bin'),[switch]$Tools)
+param([Parameter(Mandatory)][string]$Frosty,[string]$Out,[switch]$Tools)
 $ErrorActionPreference='Stop'
+if(-not $Out){$Out=Join-Path $PSScriptRoot 'bin'}
 $fw=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'; $csc=Join-Path $fw 'csc.exe'
 foreach($f in $csc,(Join-Path $Frosty 'FrostyCore.dll'),(Join-Path $Frosty 'FrostySdk.dll')){if(-not(Test-Path -LiteralPath $f)){throw "找不到 $f"}}
 New-Item -ItemType Directory -Path $Out -Force | Out-Null

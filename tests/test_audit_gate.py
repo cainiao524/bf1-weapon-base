@@ -63,6 +63,26 @@ class Facts(unittest.TestCase):
             self.assertIn(("J1", "ok"), [x[:2] for x in other])
 
 
+class Meshes(unittest.TestCase):
+    ID = "01020304-0506-0708-090a-0b0c0d0e0f10"
+
+    def lod(self, flag, bundles, flags=2, name="ports/abc/mesh3p"):
+        head = bytes(24)+struct.pack("<I", flag)+bytes(16)+g.uuid.UUID(self.ID).bytes_le+bytes(8)
+        return g.mesh_check([(name, head)], {self.ID: dict(bundles=bundles, flags=flags, size=3 << 20)})
+
+    def test_flag_must_match_storage(self):
+        self.assertEqual(self.lod(0x40, [g.CATALOG]), ([], {}, 1))
+        self.assertEqual(self.lod(0x41, [7], 0), ([], {"abc/mesh3p": 3.0}, 1))
+        for flag, bundles in ((0x40, [7]), (0x40, [7, g.CATALOG]), (0x41, [g.CATALOG]), (0x99, [7])):
+            self.assertEqual(len(self.lod(flag, bundles)[0]), 1)
+
+    def test_catalog_only_chunk_needs_its_data_written(self):
+        self.assertEqual(len(self.lod(0x40, [g.CATALOG], 0)[0]), 1)
+
+    def test_first_person_is_not_counted_as_world_memory(self):
+        self.assertFalse(self.lod(0x41, [7], 0, "ports/abc/mesh1p")[1])
+
+
 class Document(unittest.TestCase):
     def test_table_and_gate_use_the_same_ids(self):
         text = g.DOC.read_text(encoding="utf-8")

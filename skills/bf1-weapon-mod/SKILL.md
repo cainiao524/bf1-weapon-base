@@ -33,20 +33,22 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 1. **列出状态。** 为持枪与待机、取出与收起、腰射与开镜、起跑与持续奔跑、战术与空仓换弹适配源动作或自制动作。按功能补齐拉栓、逐发装填、附件切换和中断恢复。保留用户指定动作。
 2. **核对实际选择。** 选与握持、供弹、射击方式相近的控制器。逐状态记录选择器、主片段、备用片段、计时和退出条件。漏登可能沿用原版动作。第三人称、人物投影和菜单预览单独验收。
 3. **登记声音。** 包内每个 `SoundWaveAsset` 引用的自带数据块，除武器 bundle 外还要列入 Frosty 的 `chunks`（`0x5c4c462d`）。漏掉时枪声仍正常，音乐和语音会无声。出包后用 `inspect` 核对。
-4. **分场景复测。** 低头冲刺和浅水抬枪分开看。默认保留涉水层。若自定义跑姿叠加后露出手臂断面，可参考 JAK-12 的按枪设置 `mute.1P_SprintInWaterLayer/2=1`，先确认本枪复现。
+4. **世界模型按需载入。** `mesh3p` 的 LOD0、LOD1 只列进 `chunks`，LOD2 常驻。放错时枪看着正常，坦克和树却会停在低精度模型。出包后看 `audit_gate.py` 的 B10。
+5. **分场景复测。** 低头冲刺和浅水抬枪分开看。默认保留涉水层。若自定义跑姿叠加后露出手臂断面，可参考 JAK-12 的按枪设置 `mute.1P_SprintInWaterLayer/2=1`，先确认本枪复现。
 
 ## 按现象查证
 
 | 现象或目标 | 优先检查 |
 | --- | --- |
 | 模型、贴图、手部、LOD、图标或掉枪异常 | [素材转换](references/assets.md)与[按 AK-50 基准验收](references/world-qa.md)。镜壳透面或碎边查[绕序、镜片与量化](references/world-qa.md#瞄具镜壳与镜片) |
+| 坦克炮管、树等原版物件停在低精度模型 | [低精度模型](references/assets.md#装武器包后坦克和树变成低精度模型)。先查 B10 和常驻网格总量，再查人物包有没有低模档 |
 | 按部署闪退、退回菜单 | [闪退查第一人称分包及材质表](references/world-qa.md#按部署后闪退)，[进程存活却退图查配装解锁注册](references/world-qa.md#部署后退出地图) |
 | 枪声仍像原版、远端无声或重复 | 自己开火先查[第一人称声音图](references/assets.md#第一人称开火仍是原声)，其他士兵开火查[第三人称与远近层](references/third-person-audio.md) |
 | 音乐、刺刀冲锋喊声、行动模式营间语音消失，枪声正常 | [声音未登记](references/assets.md#装武器包后音乐和语音消失)。先查包内声音数据块是否列入 `chunks`，再查语音包和人物包 |
 | 改造页双弹匣、备用弹鼓穿模、主弹匣悬空 | [改造页只显示一个弹匣](references/reload-and-parts.md#改造页只显示一个弹匣)。逐枪核对静态预览，再对照有余弹、空仓和打断恢复 |
 | 有余弹或空仓换弹无声，枪栓、保险件、卡扣漏动 | [换弹与运动件](references/reload-and-parts.md)。按变体、余弹、视角分别对比事件与轨道，保留正常分支 |
 | 动作错位、换图失效、去掉地图库 | [ANT 主库与外部流](references/animation.md)。核对登记资源集合、合并后的地图选择器、片段键和时间标记 |
-| K 弹、逐发、末发动作、分段恢复 | [K 弹切换](references/weapon-link.md#ak-50-的-k-弹与逐发装填)、[抛壳窗装填](references/animation.md#抛壳窗逐发装填)及[同名 0.1beta 的功能差异](references/weapon-link.md#区分两份同名的前置) |
+| K 弹、逐发、末发动作、分段恢复 | [K 弹切换](references/weapon-link.md#ak-50-的-k-弹与逐发装填)、[抛壳窗装填](references/animation.md#抛壳窗逐发装填)及[前置版本的功能差异](references/weapon-link.md#核对前置版本) |
 | 改造页、兵种、人物兼容、双枪限定、刺刀或弹鼓 | [菜单合并](references/menu.md)和[AK-50 与 JAK-12 案例](references/ak50-jak12.md)。区分 kit 静态可选和 AI 实际选枪 |
 
 ## 直接运行只读检查

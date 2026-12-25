@@ -25,6 +25,7 @@ SOUND_LIST = h32("chunks")  # Frosty adds only chunks in this pseudo-bundle to c
 MERGED = {("res", REGISTER), ("ebx", TABLE), ("ebx", TEXT)}
 FAILURES = audit_reload.ERRORS + (RuntimeError, zipfile.BadZipFile)
 PUBLIC = "3e9562d0b1f1ae780e0f50634ef2894006c599ad6cb3eaa4136a8f48a4e2d263"
+RELEASE = "1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4"  # 0.2: public, knows every extended field
 BRANCH = "2fe7ac36840b12f6febb18e17ccdb7895139b789cf06a4ec568459bfdf37180e"
 
 
@@ -36,7 +37,7 @@ def plugin_info(path):
         f.seek(0)
         sha = digest(f)
     return dict(file=path.name, sha256=sha,
-                build={PUBLIC: "0.1beta public", BRANCH: "0.1beta local Mosin extension"}.get(sha, "unknown"))
+                build={PUBLIC: "0.1beta public", RELEASE: "0.2 public", BRANCH: "0.1beta local Mosin extension"}.get(sha, "unknown"))
 
 
 def extension_keys(entries):
@@ -51,7 +52,7 @@ def plugin_match(result, plugin):
     if plugin is not None:
         which = result["plugin"] = plugin_info(Path(plugin))
         if which["sha256"] == PUBLIC and keys:
-            result["errors"].append("Public 0.1beta cannot parse extended registrations: "+", ".join(keys))
+            result["errors"].append("Public 0.1beta cannot parse extended registrations, use 0.2: "+", ".join(keys))
         elif which["build"] == "unknown":
             result["warnings"].append("Unknown plugin build. Check the parser and validate a real merge")
     elif keys:

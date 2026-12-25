@@ -1,4 +1,4 @@
-# bf1 weapon base · 0.1beta
+# bf1 weapon base · 0.2
 
 [返回项目首页](../../README.md) · [下载与安装](../../README.md#玩家安装) · [武器包登记格式](REGISTRATION.md) · [更新记录](CHANGELOG.md)
 
@@ -6,26 +6,31 @@
 
 | 输入 | 插件行为 |
 | --- | --- |
-| 地图和前端的动作登记 | 为各武器追加独立动画入口，在 32 张地图及前端合并可用片段。 |
+| 地图和前端的动作登记 | 为各武器追加独立动画入口，在 32 张地图及前端合并可用片段。可按剩余弹数、开镜、奔跑等状态选动作。 |
 | 装备、库存和菜单登记 | 按武器键排序，将新增项目合并到共用表。 |
 | 本地化 | 通过 Frosty 本地化插件处理 13 种语言的名称与说明。 |
 
-## 从 Weapon Link 升级
+## 升级
 
-先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.1beta`，重新应用现有武器包。DLL 应直接放入插件目录，**Import Mod** 只用于导入武器包。
+从 0.1beta 升级时，关闭游戏和 Frosty，用新 DLL 覆盖 `Plugins` 里的旧文件，再重新应用。武器包不用更换。
+
+从 Weapon Link 升级时，先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.2`，重新应用现有武器包。DLL 应直接放入插件目录，**Import Mod** 只用于导入武器包。
 
 ## 冲突与回退
 
 - 新旧插件会争用同一组处理器，插件目录中只能保留一份。
 - 直接覆盖整份 `*_win32_antstate`、`Persistence/Inventory/Inventory`、`UI/MetaData/UIWeaponMetaData`、兵种清单或武器网络登记表的其他 Mod 可能造成冲突。逐个停用冲突包并重新应用。
+- 用了 0.2 新字段的武器包不能搭配 0.1beta，合并会报未知字段。回退前先停用这些包。
 - 回退时关闭游戏与 Frosty，将新 DLL 移出插件目录，恢复[原版 Weapon Link 0.4.0](https://github.com/cainiao524/bf1-weapon-base/releases/tag/weapon-link-v0.4.0) 的 DLL，再重新应用。彻底移除前应停用依赖插件的所有武器包。
 
 ## 验证范围
 
-0.1beta 是改名后的首个预发布版本，沿用 Weapon Link 0.4.0 的登记格式和三个处理器。DLL 的显示版本为 `0.1beta`，Windows 数字文件版本为 `0.1.0.0`。
+0.2 沿用原有登记格式和三个处理器，新增[按状态选动作](REGISTRATION.md#按状态选动作02)。DLL 显示版本为 `0.2`，Windows 数字文件版本为 `0.2.0.0`，SHA-256 为 `1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4`。
 
-- 已在隔离的 Frosty 环境中检查加载状态、三个显示字段、合并与回读。用相同的本地测试包分别运行新旧插件，并比较各地图动画库。
-- 之前版本的游戏内反馈只适用于当时的版本。新版进图、重生、换图及多把武器同时使用仍待游戏内验证。特殊地图包括 `MP_Giant`、`MP_Alps`、`MP_Blitz` 和 `MP_London`。
+- **旧包兼容。** AK-50、JAK-12 和两个 RABBIT-31 的登记数据，分别用 0.1beta 和 0.2 合并到两份地图动画库及前端动画库，输出逐字节相同。
+- **与测试构建一致。** 0.2 与发布前的本机测试构建只差版本信息。同样的登记数据，包括使用 `copy.`、`pick.` 的霰弹枪和格式 5 的步枪，两者输出逐字节相同。
+- **游戏内。** 发布前的测试构建已与上述武器及霰弹枪、电锯一起进过游戏。0.2 这份 DLL 本身还没有进游戏。
+- **仍待验证。** `rounds=`、`stage.` 和格式 5 只做过离线合并。特殊地图 `MP_Giant`、`MP_Alps`、`MP_Blitz` 和 `MP_London` 仍需逐张进图。
 
 ## 编译与测试
 
@@ -46,5 +51,5 @@
 在仓库根目录执行以下命令，可将已编译的 DLL 与技能整理到一个新目录。脚本只生成本地文件，不上传。
 
 ```powershell
-python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.1beta
+python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.2
 ```

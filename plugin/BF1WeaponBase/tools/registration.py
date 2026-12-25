@@ -11,8 +11,8 @@ import zlib
 
 GID = {0xE614683A: 152, 0x13FC15F6: 88, 0xF8FF03E3: 200, 0x5554E672: 184}
 KIND = {0xE614683A: "RAW", 0x13FC15F6: "FRAM", 0xF8FF03E3: "DCT", 0x5554E672: "CURV"}
-SINGLE = {"format", "name", "template", "root", "preview", "class"}
-PREFIX = ("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.")
+SINGLE = {"format", "name", "template", "root", "preview", "class", "rounds"}
+PREFIX = ("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.", "copy.", "pick.", "stage.")
 
 
 def u32(data, at):
@@ -62,6 +62,9 @@ def fields(text):
 
 
 def check(data, found):
+    for name in data:
+        if name.startswith("copy.") and "clip." + name[5:] not in data:
+            raise ValueError(f"{name} has no clip.{name[5:]}")
     for name, value in data.items():
         if name.startswith(("clip.", "alt.")) and bytes.fromhex(value.split(",")[0]) not in found:
             raise ValueError(f"{name} has no clip in the stream")
