@@ -56,7 +56,7 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 
 ## 直接运行只读检查
 
-从技能目录运行，使用 Python 3.10+ 标准库。变量替换为已核实的路径。以下命令仅向终端输出。
+从技能目录运行，使用 Python 3.11+ 标准库。变量替换为已核实的路径。以下命令仅向终端输出。
 
 ```powershell
 python -B -X utf8 .\scripts\weapon_job.py plugin $dll

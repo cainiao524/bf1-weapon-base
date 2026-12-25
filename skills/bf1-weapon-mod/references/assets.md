@@ -68,7 +68,7 @@
 2. **声音图到波形。** 沿 `SoundData` 导入项列出每层 wave、chunk、声道、变体、分段与循环布局。比对替换层和应保留的室内、空间、尾音层。不要把格式不同的层全部重定向到同一个单声道描述符。
 3. **验证听到的结果。** 对照原版和目标枪，分室内外、单发与连续、自己与旁观者记录。包内存在录音只证明资源已打包。合并工具和回读工具分开留日志，回读异常时保留该项待验。
 
-五发莫辛 0.1.16 的 `work/mosin-pack/pack5.py` 可查 `layer_target` 和 `audio_sound_extra()`。该例将开火图第 2、3、4 层分别指向 `rifle_corebassdistant`、`rifle_corebassclose`、`rifle_hifi`，另处理弹簧刺刀分支。层号只适用于此图。BF1-SP 的样包在 `outputs/02-测试与参考/`，所需[实验前置](weapon-link.md#区分两份同名的前置)另核，未据此确认实机听感。
+五发莫辛 0.1.16 的 `work/mosin-pack/pack5.py` 可查 `layer_target` 和 `audio_sound_extra()`。该例将开火图第 2、3、4 层分别指向 `rifle_corebassdistant`、`rifle_corebassclose`、`rifle_hifi`，另处理弹簧刺刀分支。层号只适用于此图。BF1-SP 的样包在 `outputs/02-测试与参考/`，所需[实验前置](weapon-link.md#核对前置版本)另核，未据此确认实机听感。
 
 ## 装武器包后音乐和语音消失
 

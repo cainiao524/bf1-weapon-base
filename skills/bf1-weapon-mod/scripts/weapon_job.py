@@ -373,7 +373,7 @@ def present(result, args):
 
 
 def parser():
-    cli = argparse.ArgumentParser(description="BF1 武器成品检查与分阶段验收，Python 3.10+")
+    cli = argparse.ArgumentParser(description="BF1 武器成品检查与分阶段验收，Python 3.11+")
     commands = cli.add_subparsers(dest="cmd", required=True)
     init = commands.add_parser("init", help="新建任务目录、目标与逐项验收表")
     direct = commands.add_parser("inspect", help="直接读回 .fbmod，不要求先建任务")

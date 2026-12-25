@@ -4,7 +4,7 @@
 
 ## 只读检查
 
-在技能目录下运行 Python 3.10+。只需标准库。路径替换为本机文件，参数依目标选择。
+在技能目录下运行 Python 3.11+。只需标准库。路径替换为本机文件，参数依目标选择。
 
 ```powershell
 python -B .\scripts\audit_world.py --indices --expect-muzzle left --lods 3 --world-textures --remote-audio .\AK-50.fbmod .\standard.fbmod .\fast.fbmod

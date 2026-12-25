@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only audit of local Frosty v5 BF1 packages. Python 3.10+, no SDK."""
+"""Read-only audit of local Frosty v5 BF1 packages. Python 3.11+, no SDK."""
 from __future__ import annotations
 
 import argparse
