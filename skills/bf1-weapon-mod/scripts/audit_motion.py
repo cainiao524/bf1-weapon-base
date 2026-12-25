@@ -25,6 +25,13 @@ LAYOUTS = {
 TRACKS = {"Wep_Trigger": -1, "Wep_Slide": 0, "Wep_Mag": 3, "Wep_Mag_Ammo": 4,
           "Wep_Extra4": 25, "Wep_Extra5": 26}
 
+# Skeleton bone id -> (name, slot relative to Wep_Slide) in the 160-channel layout, and bones hanging on another weapon part.
+FULL = "e15d1c33-478a-5cf0-0000-000000000000"
+WEAPON_BONES = {7: ("Wep_Trigger", -1), 8: ("Wep_Slide", 0), 12: ("Wep_Mag", 3), 13: ("Wep_Mag_Ammo", 4),
+                14: ("Wep_Mag_Extra1", 29), 15: ("Wep_Scope1", 27), 16: ("Wep_Scope2", 28), 37: ("Wep_Extra1", -2),
+                38: ("Wep_Extra2", 23), 39: ("Wep_Extra3", 24), 40: ("Wep_Extra4", 25), 41: ("Wep_Extra5", 26)}
+PARENTS = {13: 12, 14: 12, 16: 15}
+
 
 def rigid(data, stride, palette):
     """Only this 4-byte index / reversed byte weight layout is supported."""
@@ -111,6 +118,43 @@ def raw_tracks(blob, info):
         channels[labels[i]] = dict(slot=i, unit=unit, from_first_peak=round(peak, 6),
                                    peak_at=distances.index(peak), final=round(distances[-1], 6))
     return dict(scope="dense RAW local channels", active=active, channels=channels, hashes=hashes)
+
+
+def travel(blob, info):
+    """Bone id -> (first key step, whole span) in mm along its local channel. None if the record is not a dense full-body RAW clip."""
+    if info["codec"] != "RAW" or info["channel_key"] != FULL or info["nominal_frames"] < 3:
+        return None
+    if "channels" not in raw_tracks(blob, info):
+        return None
+    start, n, count = info["offset"], info["nominal_frames"], info["channels"]
+    begin = start+16+struct.unpack_from(">Q", blob, start+104)[0]
+    out = {}
+    for bone, (_, slot) in WEAPON_BONES.items():
+        path = [struct.unpack_from(">3f", blob, begin+16*(f*count+LAYOUTS[FULL][2]+slot)) for f in range(n)]
+        out[bone] = (math.dist(path[0], path[1])*1000, max(math.dist(x, path[0]) for x in path)*1000)
+    return out
+
+
+def layout_differences(base, extra, palette):
+    """Extra reloads built on an outdated rig: a drawn part that never moves any more, or one that jumps on the first key.
+
+    base and extra are {clip: travel()}, for reloads of the SAME gun. Returns readable lines, no verdict on the look."""
+    found = []
+    def step(clip, bone):
+        return max(clip[b][0] for b in (bone, PARENTS.get(bone, bone)))
+    def span(clip, bone):
+        return max(clip[b][1] for b in (bone, PARENTS.get(bone, bone)))
+    if not base or not extra:
+        return found
+    for bone in sorted(set(palette) & WEAPON_BONES.keys()):
+        name = WEAPON_BONES[bone][0]
+        if max(span(c, bone) for c in base.values()) > 20 and max(span(c, bone) for c in extra.values()) < .1:
+            found.append(f"{name} 在原有换弹里会动，在 {'、'.join(sorted(extra))} 里完全不动")
+        if max(step(c, bone) for c in base.values()) > 1:
+            continue
+        found += [f"{name} 在 {k} 第一帧跳了 {step(c, bone):.0f} 毫米，原有换弹不跳"
+                  for k, c in sorted(extra.items()) if step(c, bone) >= 10]
+    return found
 
 
 def compare_mesh(now, old, ids, prior):

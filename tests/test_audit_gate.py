@@ -93,6 +93,36 @@ class Meshes(unittest.TestCase):
         self.assertFalse(self.lod(0x41, [7], 0, "ports/abc/mesh1p")[1])
 
 
+class Wiring(unittest.TestCase):
+    def test_unlisted_logic_object_is_found(self):
+        rows = [("SoldierWeaponBlueprint", None, {}), ("LogicPrefabReferenceObjectData", None, {}),
+                ("LogicPrefabReferenceObjectData", None, {}), ("SoldierWeaponData", None, {"Components": [1, bytes(32), None]})]
+        with patch.object(g, "decode", return_value=rows):
+            self.assertEqual(g.prefab_check(b""), [2])
+        rows[3][2]["Components"].append(2)
+        with patch.object(g, "decode", return_value=rows):
+            self.assertEqual(g.prefab_check(b""), [])
+
+
+class Layout(unittest.TestCase):
+    def clip(self, **moved):
+        import audit_motion as m
+        return {b: moved.get(n, (0.0, 0.0)) for b, (n, _) in m.WEAPON_BONES.items()}
+
+    def test_old_rig_is_reported(self):
+        from audit_motion import layout_differences as diff
+        base = {"ReloadClipEmpty": self.clip(Wep_Mag=(0, 900), Wep_Scope1=(300000, 300000))}
+        good = {"Fast": self.clip(Wep_Mag=(0, 700), Wep_Scope1=(300000, 300000))}
+        self.assertEqual(diff(base, good, [6, 8, 12, 16]), [])
+        bad = {"Fast": self.clip(Wep_Mag=(29, 700))}
+        lines = diff(base, bad, [6, 8, 12, 16])
+        self.assertEqual(len(lines), 2)
+        self.assertIn("Wep_Mag", lines[1]+lines[0])
+        self.assertIn("Wep_Scope2", lines[1]+lines[0])
+        self.assertEqual(diff(base, bad, [6, 8]), [])
+        self.assertEqual(diff({}, bad, [12]), [])
+
+
 class Document(unittest.TestCase):
     def test_table_and_gate_use_the_same_ids(self):
         text = g.DOC.read_text(encoding="utf-8")

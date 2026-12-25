@@ -26,7 +26,7 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 | 新增一把枪 | 读[完整制作步骤](references/complete-build.md)，用 `weapon_job.py init` 建表。按[前置登记](references/weapon-link.md)走 `base` | 每包、每镜、每个特殊分支分别验收。独立条目、独立逻辑、动画入口、声音图和免地图包分开判定 |
 | 替换原版某个变体 | 追踪[槽位和共用资源](references/assets.md)，用 `--route replace`，按[独立动画](references/animation.md)核对供体 | 明确受影响变体，列出保持原样的引用。替换路线需人工核对逻辑、模型、声音和动作 |
 | 验收 ZIP 或多包组合、部署或回退 | 读[打包与验证](references/release.md)。混合组合先查整份清单，再对武器子集跑 `inspect` | 分开报告成品、隔离合并、导入和启用、实际缓存、启动与对局。给出版本、路径、SHA-256、依赖、顺序及回退方法 |
-| 交给另一个执行者 | 复制[任务卡](references/task-card.md)，替换首行目标 | 任务表由执行者维护，缺口与已通过项分列 |
+| 交给另一个执行者 | 复制[任务卡](references/task-card.md)，替换首行目标 | 任务表由执行者维护，缺口与已通过项分列。收到成品后自己回读和渲染，见坑表 K7 |
 
 ## 新增武器的默认动作
 
@@ -51,6 +51,7 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 | 改造页双弹匣、备用弹鼓穿模、主弹匣悬空 | [改造页只显示一个弹匣](references/reload-and-parts.md#改造页只显示一个弹匣)。逐枪核对静态预览，再对照有余弹、空仓和打断恢复 |
 | 有余弹或空仓换弹无声，枪栓、保险件、卡扣漏动 | [换弹与运动件](references/reload-and-parts.md)。按变体、余弹、视角分别对比事件与轨道，保留正常分支 |
 | 动作错位、换图失效、去掉地图库 | [ANT 主库与外部流](references/animation.md)。核对登记资源集合、合并后的地图选择器、片段键和时间标记 |
+| 快手换弹做成改件、新增换弹无声、弹鼓或枪机跳位 | [把快手换弹做成改件](references/reload-and-parts.md#把快手换弹做成改件)。先看 F12 和 D18 |
 | K 弹、逐发、末发动作、分段恢复 | [K 弹切换](references/weapon-link.md#ak-50-的-k-弹与逐发装填)、[抛壳窗装填](references/animation.md#抛壳窗逐发装填)及[前置版本的功能差异](references/weapon-link.md#核对前置版本) |
 | 改造页、兵种、人物兼容、双枪限定、刺刀或弹鼓 | [菜单合并](references/menu.md)和[AK-50 与 JAK-12 案例](references/ak50-jak12.md)。区分 kit 静态可选和 AI 实际选枪 |
 

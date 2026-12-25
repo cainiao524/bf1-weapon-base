@@ -11,6 +11,7 @@ import struct
 import sys
 import uuid
 
+import audit_motion
 import audit_reload
 import weapon_checks as wc
 from audio_ebx import decode
@@ -133,6 +134,39 @@ def mesh_check(meshes, chunks):
     return problems, resident, seen
 
 
+def prefab_check(raw):
+    """Objects wired inside a weapon but absent from its Components list are never created. Return their EBX indices."""
+    rows = decode(raw, {"SoldierWeaponData", "MeleeWeaponData"})
+    listed = set()
+    for kind, _, fields in rows:
+        if kind in ("SoldierWeaponData", "MeleeWeaponData"):
+            listed |= {x for x in fields.get("Components", []) if isinstance(x, int)}
+    return [i for i, (kind, _, _) in enumerate(rows) if kind == "LogicPrefabReferenceObjectData" and i not in listed]
+
+
+def reload_layout(stream, rows, bank):
+    """Compare added reload clips with the gun's original two, using only bones drawn by the first-person mesh."""
+    reg, records, blob = wc.registration(wc.checked_read(stream, bank, 64 << 20), raw=True)
+    fields = wc.checked_read(stream, bank, 64 << 20).partition(b"\0")[0].decode("utf-8-sig")
+    picked = set(re.findall(r"^pick\.[^/\n]*Reload[^/\n]*/(\w+)=", fields, re.M)) - {"stock"}
+    clips = {}
+    for name, act in reg["actions"].items():
+        if name in picked or name in ("ReloadClipFull", "ReloadClipEmpty"):
+            moved = audit_motion.travel(blob, records[act["key"]])
+            if moved:
+                clips[name] = moved
+    base = {k: v for k, v in clips.items() if k in ("ReloadClipFull", "ReloadClipEmpty")}
+    extra = {k: v for k, v in clips.items() if k not in base}
+    palette = set()
+    for r in rows:
+        if extra and r["kind"] == "res" and r["type"] == MESH and r["name"].endswith("/mesh1p"):
+            head = payload(stream, r)
+            count, start = struct.unpack_from("<IQ", head, 308)
+            wc.require(0 < count < 256 and start+4*count <= len(head), "Unknown bone table")
+            palette |= set(struct.unpack_from(f"<{count}I", head, start))
+    return extra, audit_motion.layout_differences(base, extra, palette)
+
+
 def package_facts(path):
     """Checks that need the payloads but no knowledge of the individual weapon."""
     found = []
@@ -167,6 +201,9 @@ def package_facts(path):
             melee |= is_melee
             if is_melee or r["name"].endswith("/weapon"):
                 weapons += raw
+                lone = prefab_check(raw)
+                add("F12", "bad" if lone else "ok", f"{r['name']} 有 {len(lone)} 个声音等逻辑物件没列进 Components，游戏不会建立：{lone}"
+                    if lone else "武器上的逻辑物件都列进了 Components")
             if b"AntStateAsset\0" in raw:
                 streams += [d.get("ChunkSize") for k, _, d in decode(raw, {"AntStateAsset"}) if k == "AntStateAsset"]
             if b"SoundWaveAsset\0" not in raw:
@@ -237,6 +274,13 @@ def package_facts(path):
             reg = wc.registration(head)
             if reg.get("exempt"):
                 add("A3", "look", "exempt=" + reg["exempt"] + " 需 0.2beta。合并后核对负条件及转换缓存")
+            try:
+                extra, moved = reload_layout(f, data, banks[0])
+            except wc.FAILURES as exc:
+                extra, moved = {}, []
+                add("D18", "look", f"新增换弹的骨架没有查成：{exc}")
+            if extra:
+                add("D18", "look" if moved else "ok", "；".join(moved) or f"新增换弹 {'、'.join(sorted(extra))} 与原有换弹的零件骨头一致")
             if fields.get("format") == "4":
                 plain = [k for k, v in reg["actions"].items() if v["codec"] != "RAW" and k not in reg["alternates"]]
                 add("D4", "bad" if plain else "ok", "四张特殊图缺 RAW 替代：" + "、".join(plain) if plain
