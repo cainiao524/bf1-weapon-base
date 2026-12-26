@@ -48,8 +48,10 @@ python -B -X utf8 .\scripts\audit_gate.py $pack --manager $manager
 | --- | --- |
 | 模型、贴图、手部、LOD、图标或掉枪异常 | [素材转换](references/assets.md)与[按 AK-50 基准验收](references/world-qa.md)。镜壳透面或碎边查[绕序、镜片与量化](references/world-qa.md#瞄具镜壳与镜片) |
 | 坦克炮管、树等原版物件停在低精度模型 | [低精度模型](references/assets.md#装武器包后坦克和树变成低精度模型)。先查 B10 和常驻网格总量，再查人物包有没有低模档 |
-| 按部署闪退、退回菜单 | [闪退查第一人称分包及材质表](references/world-qa.md#按部署后闪退)，[进程存活却退图查配装解锁注册](references/world-qa.md#部署后退出地图) |
+| 按部署闪退、退回菜单 | 先跑 `audit_gate.py` 看 I8、I9，再[查第一人称分包及材质表](references/world-qa.md#按部署后闪退)，[进程存活却退图查配装解锁注册](references/world-qa.md#部署后退出地图) |
+| 枪声带 BF1 混响、太响，或第三人称和第一人称听起来不同 | [去掉 BF1 混响](references/third-person-audio.md#去掉-bf1-混响)，对应坑表 F13、F14 |
 | 枪声仍像原版、远端无声或重复 | 自己开火先查[第一人称声音图](references/assets.md#第一人称开火仍是原声)，其他士兵开火查[第三人称与远近层](references/third-person-audio.md) |
+| 模组全开后图标空白、音乐停止、炮管变方 | [多模组扩容](references/capacity.md)。先查音频缓存，再看画质设置 |
 | 音乐、刺刀冲锋喊声、行动模式营间语音消失，枪声正常 | [声音未登记](references/assets.md#装武器包后音乐和语音消失)。先查包内声音数据块是否列入 `chunks`，再查语音包和人物包 |
 | 改造页双弹匣、备用弹鼓穿模、主弹匣悬空 | [改造页只显示一个弹匣](references/reload-and-parts.md#改造页只显示一个弹匣)。逐枪核对静态预览，再对照有余弹、空仓和打断恢复 |
 | 有余弹或空仓换弹无声，枪栓、保险件、卡扣漏动 | [换弹与运动件](references/reload-and-parts.md)。按变体、余弹、视角分别对比事件与轨道，保留正常分支 |

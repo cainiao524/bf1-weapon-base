@@ -29,6 +29,7 @@ PUBLIC = "3e9562d0b1f1ae780e0f50634ef2894006c599ad6cb3eaa4136a8f48a4e2d263"
 RELEASE = "1f5ecc7bb025c74d332a04d79e255fec753772f4cf878b8203de0dbc85aec9b4"  # 0.2 before exempt
 BETA = "5f7e40930ee480f4d7e9db8248e19824980a6239b9239b5f4f86fbf45add20c7"
 KNIFE_LAB = "675070ad3a04fef9bce419fca3bcb202acfafa6a14c3354af8e6e7cec5d5f588"
+LAB3 = "8ab0e1791b809b566478ca8bbd1cfa1c481bf3d0902ad6e8ea9f68bdc3db0d8b"  # ammo.N poses
 BRANCH = "2fe7ac36840b12f6febb18e17ccdb7895139b789cf06a4ec568459bfdf37180e"
 
 
@@ -40,12 +41,12 @@ def plugin_info(path):
         f.seek(0)
         sha = digest(f)
     return dict(file=path.name, sha256=sha,
-                build={BETA: "0.2beta public", KNIFE_LAB: "0.3-lab1 Knife",
+                build={LAB3: "0.3-lab3 public", BETA: "0.2beta public", KNIFE_LAB: "0.3-lab1 Knife",
                        PUBLIC: "0.1beta public", RELEASE: "0.2 public", BRANCH: "0.1beta local Mosin extension"}.get(sha, "unknown"))
 
 
 def extension_keys(entries):
-    return sorted(k for k in entries if k in ("rounds", "exempt", "world") or k.startswith(("copy.", "pick.", "stage.")))
+    return sorted(k for k in entries if k in ("rounds", "exempt", "world") or k.startswith(("copy.", "pick.", "stage.", "ammo.")))
 
 
 def plugin_match(result, plugin):
@@ -55,7 +56,9 @@ def plugin_match(result, plugin):
     result["extensions"] = keys
     if plugin is not None:
         which = result["plugin"] = plugin_info(Path(plugin))
-        if "exempt" in keys and which["sha256"] in (PUBLIC, RELEASE, BRANCH):
+        if any(k.startswith("ammo.") for k in keys) and which["sha256"] in (PUBLIC, RELEASE, BRANCH, BETA, KNIFE_LAB):
+            result["errors"].append("Old plugin cannot parse extended field ammo. Use 0.3-lab3")
+        elif "exempt" in keys and which["sha256"] in (PUBLIC, RELEASE, BRANCH):
             result["errors"].append("Old plugin cannot parse extended field exempt. Use 0.2beta")
         elif "world" in keys and which["sha256"] == BRANCH:
             result["errors"].append("Mosin test plugin cannot parse extended format 5. Use 0.2beta")
@@ -146,7 +149,7 @@ def registration(blob, raw=False):
         require(eq and key and key not in entries and value, "Malformed or repeated ANT declaration")
         require(key in {"name", "format", "template", "root", "preview", "class", "rounds", "exempt", "world"}
                 or key.startswith(("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.",
-                                   "copy.", "pick.", "stage.", "node.", "route.", "bind.", "motion.")), f"Unsupported ANT field {key}")
+                                   "copy.", "pick.", "stage.", "ammo.", "node.", "route.", "bind.", "motion.")), f"Unsupported ANT field {key}")
         entries[key] = value
     fmt = entries.get("format")
     require(entries.get("name") and fmt in ("4", "5"), "Unsupported BF1 Weapon Base registration")
@@ -222,6 +225,12 @@ def registration(blob, raw=False):
             actions[action]["alternate_held_endpoint"] = True
         if not padded and abs(other["nominal_span_seconds"]*60-actions[action]["ticks"]) > 1.05:
             warnings.append(f"{action}: check alternate timing on maps without its primary format")
+    counts = {k[5:]: v for k, v in entries.items() if k.startswith("ammo.") and k != "ammo.bones"}
+    if counts or "ammo.bones" in entries:
+        require("ammo.bones" in entries and 2 <= len(counts) <= 16 and set(counts) == {str(i) for i in range(len(counts))},
+                "ammo.bones and consecutive ammo.0 through ammo.N required")
+        for count, action in counts.items():
+            require(action in actions and actions[action]["ticks"] == 1, f"ammo.{count} needs a one-tick clip.{action}")
     used = {q["key"] for q in actions.values()} | set(backups.values())
     if set(records)-used:
         warnings.append(f"{len(set(records)-used)} unreferenced clip records")

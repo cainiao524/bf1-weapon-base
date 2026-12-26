@@ -12,7 +12,7 @@ import zlib
 GID = {0xE614683A: 152, 0x13FC15F6: 88, 0xF8FF03E3: 200, 0x5554E672: 184}
 KIND = {0xE614683A: "RAW", 0x13FC15F6: "FRAM", 0xF8FF03E3: "DCT", 0x5554E672: "CURV"}
 SINGLE = {"format", "name", "template", "root", "preview", "class", "rounds", "exempt"}
-PREFIX = ("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.", "copy.", "pick.", "stage.")
+PREFIX = ("clip.", "alt.", "use.", "loop.", "warp.", "tag.", "mute.", "copy.", "pick.", "stage.", "ammo.")
 
 
 def u32(data, at):
@@ -64,6 +64,20 @@ def fields(text):
 
 
 def check(data, found):
+    ammo = {k[5:]: v for k, v in data.items() if k.startswith("ammo.")}
+    if ammo:
+        bones = [b.strip() for b in ammo.pop("bones", "").split(",")]
+        if len(set(bones)) != len(bones) or any(not b.startswith("Wep_") or b == "Wep_Root" for b in bones):
+            raise ValueError("ammo.bones requires distinct WeaponParts names")
+        if not 2 <= len(ammo) <= 16 or set(ammo) != {str(x) for x in range(len(ammo))}:
+            raise ValueError("expected consecutive ammo.0 through ammo.N (1 <= N <= 15)")
+        for count, label in ammo.items():
+            key, _, duration = data.get("clip." + label, "").partition(",")
+            if duration != "1" or len(key) != 32 or bytes.fromhex(key) not in found:
+                raise ValueError(f"ammo.{count} requires clip.{label}=<32 hex digits>,1 and a pose record")
+            codec = found[bytes.fromhex(key)][0]
+            if codec != "RAW" and (codec != "FRAM" or "alt." + label not in data):
+                raise ValueError(f"ammo.{count} needs RAW or FRAM with a RAW alternate")
     for name in data:
         if name.startswith("copy.") and "clip." + name[5:] not in data:
             raise ValueError(f"{name} has no clip.{name[5:]}")

@@ -2,7 +2,7 @@
 
 《战地 1》离线版新增武器的 Frosty 前置插件与制作技能。插件在应用 Mod 时合并兼容武器的动画、装备清单、菜单和本地化数据。每把枪可以单独启用。
 
-**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/bf1-weapon-base-0.2beta-with-skill.zip) · [0.2beta 发行说明](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.2beta) · [SHA-256](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.2beta/SHA256SUMS.txt)
+**[下载 BF1WeaponBase.dll](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.3-lab3/BF1WeaponBase.dll)** · [插件与制作技能合并包](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.3-lab3/bf1-weapon-base-0.3-lab3-with-skill.zip) · [0.3-lab3 发行说明](https://github.com/cainiao524/bf1-weapon-base/releases/tag/0.3-lab3) · [SHA-256](https://github.com/cainiao524/bf1-weapon-base/releases/download/0.3-lab3/SHA256SUMS.txt)
 
 适用于 Frosty Mod Manager 1.0.6.3，已核对 BF1Offline 数据版本 1386013。只玩游戏时下载 DLL 即可。武器包需另行取得。
 
@@ -15,11 +15,13 @@
 
 | Name | Author | Version |
 | --- | --- | --- |
-| bf1 weapon base | cainiao524 | 0.2beta |
+| bf1 weapon base | cainiao524 | 0.3-lab3 |
+
+枪上的弹药屏幕等零件可用 [ammo.](plugin/BF1WeaponBase/REGISTRATION.md#按余弹保持姿势) 随余弹变化，用了它的武器包需要 0.3-lab3。模组全开后图标空白或音乐停止，见[多模组扩容](skills/bf1-weapon-mod/references/capacity.md)。
 
 新增近战武器可使用 [exempt=Knife](plugin/BF1WeaponBase/REGISTRATION.md#近战武器的排除条件) 同步原版刀的排除条件。旧版遇到这个字段会提示 `unknown field exempt`。
 
-从 0.2 或 0.1beta 升级时，用新的 `BF1WeaponBase.dll` 覆盖旧文件，再重新应用 Mod。武器包不用更换。
+从 0.2beta 或更早的版本升级时，用新的 `BF1WeaponBase.dll` 覆盖旧文件，再重新应用 Mod。武器包不用更换。
 
 `BF1WeaponLink.dll` 与新 DLL 会注册同一组处理器，不能同时启用。已有的 Weapon Link 0.4.0 格式武器包可继续使用。[冲突与回退](plugin/BF1WeaponBase/README.md#冲突与回退)
 
@@ -48,7 +50,7 @@ python -B .\skills\bf1-weapon-mod\scripts\audit_ant.py --help
 
 ## 安装 Codex 技能
 
-要使用最新制作经验，请下载[主分支源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)。0.2beta 合并包内的技能保留发布时的内容。解压后，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
+要使用最新制作经验，请下载[主分支源码](https://github.com/cainiao524/bf1-weapon-base/archive/refs/heads/main.zip)。0.3-lab3 合并包内的技能保留发布时的内容。解压后，在包含 `skills` 的目录打开 PowerShell，执行以下命令。已有同名目录时脚本会停下，请先比对本地改动。
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
@@ -69,7 +71,7 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 
 直接复制[任务卡](skills/bf1-weapon-mod/references/task-card.md)，让执行者按[完整制作步骤](skills/bf1-weapon-mod/references/complete-build.md)为每个包、瞄具和特殊功能建表。`weapon_job.py` 的 `inspect` 可以直接读现有成品。`init`、`seal` 和 `check` 用于登记和核对结果。报告按成品、合并、部署、对局区分，保留未知项。包、目标、证据变动会使相关记录失效。
 
-`audit_reload.py` 适用于已知五槽换弹图。`audit_motion.py` 对照同一版式的旧包和新包，检查刚性顶点权重与动作轨道变化。`weapon_job.py plugin` 按文件哈希识别 0.2beta、0.2、0.1beta 和旧的本机测试构建。遇到只在部分换弹中无声或枪栓漏件，先读[声音与联动](skills/bf1-weapon-mod/references/reload-and-parts.md)。
+`audit_reload.py` 适用于已知五槽换弹图。`audit_motion.py` 对照同一版式的旧包和新包，检查刚性顶点权重与动作轨道变化。`weapon_job.py plugin` 按文件哈希识别 0.3-lab3、0.2beta、0.2、0.1beta 和旧的本机测试构建。遇到只在部分换弹中无声或枪栓漏件，先读[声音与联动](skills/bf1-weapon-mod/references/reload-and-parts.md)。
 
 ## 查现用版本或修复旧枪
 
@@ -90,11 +92,13 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 | [新增武器和前置](skills/bf1-weapon-mod/references/weapon-link.md) | bf1 weapon base、独立登记、K 弹切换与逐发装填 |
 | [AK-50 与 JAK-12](skills/bf1-weapon-mod/references/ak50-jak12.md) | 实测组合、世界模型、预览闪退、独立刺刀、弹鼓、冲刺与双枪限定 |
 | [从《绝地潜兵 2》移植](skills/bf1-weapon-mod/references/hd2-weapon.md) | 读取素材、材质还原、第一人称动作、腰射和开镜位置、爆炸弹 |
-| [第三人称枪声](skills/bf1-weapon-mod/references/third-person-audio.md) | 远端开火事件、立体声通路、距离层与实机验证 |
+| [多模组扩容](skills/bf1-weapon-mod/references/capacity.md) | 图标空白、音乐停止、炮管变方时，音频缓存和画质怎么调 |
+| [第三人称枪声](skills/bf1-weapon-mod/references/third-person-audio.md) | 远端开火事件、立体声通路、距离层、去掉 BF1 混响 |
 | [locate_fbmods.py](skills/bf1-weapon-mod/scripts/locate_fbmods.py) | 只读列出现用包的输出和导入路径，核对清单顺序与 SHA-256 |
 | [生成、部署与排查](skills/bf1-weapon-mod/references/release.md) | 旧地图版与独立版、验证命令、故障定位、回退 |
 | [照做流程](skills/bf1-weapon-mod/references/step-by-step.md)、[坑表](skills/bf1-weapon-mod/references/pitfalls.md) | 逐关制作，每关有过关条件。坑表列出已踩过的问题和确认方法 |
 | [audit_gate.py](skills/bf1-weapon-mod/scripts/audit_gate.py) | 一次查完成品和本机前置，按坑表编号报告，并列出要人工看的项目 |
+| [audit_engine.py](skills/bf1-weapon-mod/scripts/audit_engine.py) | `audit_gate.py` 用到的引擎规则：物件排序、材质表分包、贴图载入级数、混响连线、数组长度 |
 | [audit_fbmod.py](skills/bf1-weapon-mod/scripts/audit_fbmod.py) | 只读检查 BF1 Frosty v5 包、直接重叠、地图 ANT、ZIP 与组合清单 |
 | [audit_world.py](skills/bf1-weapon-mod/scripts/audit_world.py) | [以 AK-50 为基准验收私有武器包](skills/bf1-weapon-mod/references/world-qa.md)，检查图标、世界模型、各档索引、材质槽顺序、配件在库存和两张注册表中的对应关系、声音引用和弹容量 |
 | [audit_ant.py](skills/bf1-weapon-mod/scripts/audit_ant.py) | 只读检查已解压的独立动画流，可与基线和逐图 CSV 对照 |

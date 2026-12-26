@@ -11,6 +11,7 @@ import struct
 import sys
 import uuid
 
+import audit_engine as engine
 import audit_motion
 import audit_reload
 import weapon_checks as wc
@@ -24,11 +25,12 @@ QUIET = -6.0  # A 0.47 peak (-6.6 dBFS) reload was reported as clearly too quiet
 MESH = 0x49b156d4
 CATALOG = 0x5c4c462d  # The "chunks" bundle: listed here only means loaded on demand.
 STREAMED, RESIDENT = 0x40, 0x41  # Per-LOD flags, 20 bytes before the chunk GUID.
+SOUND_MB = 20.0  # Point out heavy packs. The whole game shares one cache, 512 MB by default.
 WORLD_MB = 2.0  # Reference line for one gun, not an engine limit. Largest stock resident world mesh is about 0.28 MB.
 MARK = {"ok": "通过", "bad": "失败", "flaw": "缺陷", "look": "复核", "skip": "未查"}
 # Only these stop a delivery: crashes, kicks to the menu, a failed merge, or damage to other content.
 # Any other fault is a "flaw": the file can still be handed over as a test build with the flaw listed.
-BLOCKING = {"B3", "B4", "B10", "D1", "D4", "F1", "G2", "I2", "I3", "J2", "Z1"}
+BLOCKING = {"B3", "B4", "B10", "D1", "D4", "F1", "G2", "I2", "I3", "I8", "I9", "J2", "Z1"}
 UNREADABLE = re.compile(r"\b(?:unsupported|unrecognized|unknown|unverified|no supported)\b", re.I)
 # Existing audit messages mapped to pitfall IDs. First match wins, anything else is Z1.
 RULES = [
@@ -102,6 +104,8 @@ def names_check(path, summary):
     shown = re.search(r"\d+\.\d+\.\d+", title)
     if shown and shown.group() != version:
         problems.append(f"标题写 {shown.group()}，版本是 {version}")
+    if not title.isascii():
+        problems.append("标题含非英文字符，Frosty 会显示成乱码")
     return problems
 
 
@@ -203,6 +207,7 @@ def package_facts(path):
              if not any(t in n for n in named)]
     chunks = {r["name"]: r for r in data if r["kind"] == "chunk"}
     blobs, waves, streams, weapons, meshes = [], Counter(), [], b"", []
+    files, textures, sounds, counts, wet = {}, {}, set(), [], []
     with path.open("rb") as f:
         for r in data:
             if r["handler"] or r["kind"] not in ("ebx", "res"):
@@ -211,8 +216,21 @@ def package_facts(path):
             blobs.append(raw)
             if r["kind"] == "res" and r["type"] == MESH:
                 meshes.append((r["name"], raw))
+            if r["kind"] == "res" and r["type"] == engine.TEXTURE:
+                problem = engine.texture_problem(raw)
+                if problem:
+                    textures.setdefault(problem, []).append(r["name"].rsplit("/", 1)[-1])
             if r["kind"] != "ebx":
                 continue
+            files[r["name"]] = (r["bundles"], raw)
+            different = engine.array_counts(raw)
+            if different:
+                counts.append(f"{r['name'].rsplit('/', 1)[-1]} {len(different)} 处")
+            elif b"SoundGraphData\0" in raw:
+                try:
+                    wet += [f"{r['name'].rsplit('/', 1)[-1]}/{x}" for x in engine.wet_outputs(decode(raw))]
+                except wc.FAILURES as exc:
+                    add("F13", "look", f"{r['name'].rsplit('/', 1)[-1]} 的混响连线没有查成：{exc}")
             is_melee = (r["name"].startswith("gameplay/gadgets/melee/") and
                         b"MeleeWeaponData\0" in raw and b"SoldierWeaponBlueprint\0" in raw)
             melee |= is_melee
@@ -228,6 +246,7 @@ def package_facts(path):
             for kind, _, wave in decode(raw, {"SoundWaveAsset"}):
                 if kind != "SoundWaveAsset":
                     continue
+                sounds |= {n for n in (str(uuid.UUID(bytes_le=c["ChunkId"])) for c in wave["Chunks"]) if n in chunks}
                 name = str(uuid.UUID(bytes_le=wave["Chunks"][0]["ChunkId"]))
                 if name not in chunks:
                     waves["原版数据块"] += 1
@@ -243,6 +262,26 @@ def package_facts(path):
                 peak = max(p["peak_dbfs"] for p in parts)
                 if "reload" in r["name"] and peak < QUIET:
                     add("F5", "look", f"{short}: 峰值 {peak} dBFS，换弹声可能太小")
+        lost_refs = engine.lost_references(files)
+        # Null meshes and materials crash. Several guns with unsorted sound graphs play normally.
+        fatal = {n for n in lost_refs if "/audio/" not in n and not n.startswith("sound/")}
+        for state, group in (("bad", fatal), ("look", set(lost_refs)-fatal)):
+            if group:
+                add("I8", state, "物件 GUID 没有由小到大排列，别的文件会找不到：" +
+                    "、".join(f"{n.rsplit('/', 1)[-1]} {lost_refs[n]} 个" for n in sorted(group)[:4]))
+        if not lost_refs:
+            add("I8", "ok", "被引用的物件都找得到")
+        absent = engine.absent_table_files(files)
+        add("I9", "bad" if absent else "ok", "材质变体表列了不在同一分包的文件：" +
+            "、".join(n.rsplit("/", 1)[-1] for _, n in absent[:5]) if absent else "材质变体表与所列文件在同一分包")
+        add("I10", "bad" if counts else "ok", "数组的两处长度不一致：" + "、".join(counts[:5]) if counts else "数组长度前后一致")
+        for (state, text), names in textures.items():
+            add("B13", state, f"{len(names)} 张贴图 {text}：" + "、".join(names[:3]))
+        if not textures:
+            add("B13", "ok", "贴图按需载入的级数正常")
+        add("F13", "look" if wet else "ok", "混响音量已设成静音，连线却还接着：" + "、".join(wet) if wet else "没有残留的混响连线")
+        loud = engine.resident_bytes(chunks, sounds)/2**20
+        add("F11", "look" if loud > SOUND_MB else "ok", f"自带声音常驻 {loud:.1f} MB，全部模组合计默认上限约 512 MB")
         wrong, resident, lods = mesh_check(meshes, chunks)
         total = sum(resident.values())
         add("B10", "bad" if wrong else ("look" if not lods or total > WORLD_MB else "ok"),
@@ -290,7 +329,9 @@ def package_facts(path):
                 "武器蓝图没有用到动画入口 " + "、".join(wrong) if wrong else "武器蓝图与动画入口一致")
             reg = wc.registration(head)
             if reg.get("exempt"):
-                add("A3", "look", "exempt=" + reg["exempt"] + " 需 0.2beta。合并后核对负条件及转换缓存")
+                add("A3", "look", "exempt=" + reg["exempt"] + " 需 0.2beta 或更新。合并后核对负条件及转换缓存")
+            if any(k.startswith("ammo.") for k in reg["extensions"]):
+                add("A3", "look", "ammo. 余弹姿势需 0.3-lab3。前置较旧时套用会失败")
             try:
                 extra, moved = reload_layout(f, data, banks[0])
             except wc.FAILURES as exc:
@@ -306,7 +347,7 @@ def package_facts(path):
                     add("D8", "look", "屏蔽了 " + "、".join(k for k in fields if k.startswith("mute.")) + "，确认本枪确有断臂")
             else:
                 add("D3", "ok", f"格式 5 解析通过，{reg['routes']} 条选路，{reg['nodes']} 个节点，{reg['relocations']} 处重定位")
-                add("A3", "look", "格式 5 需 0.2 或 0.2beta，合并后逐图回读两套入口")
+                add("A3", "look", "格式 5 需 0.2 或更新，合并后逐图回读两套入口")
     return summary, owner, found
 
 

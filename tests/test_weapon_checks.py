@@ -46,6 +46,20 @@ class Registration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 wc.registration(message(bad))
 
+    def test_ammo_poses(self):
+        good = "ammo.bones=Wep_Extra4\nammo.0=Pose\nammo.1=Pose\n"
+        reg = wc.registration(message(good))
+        self.assertEqual(reg["extensions"], ["ammo.0", "ammo.1", "ammo.bones"])
+        for sha, errors in [(wc.PUBLIC, 1), (wc.RELEASE, 1), (wc.BETA, 1), (wc.KNIFE_LAB, 1), (wc.LAB3, 0)]:
+            result = dict(packages=[dict(animation={"registrations": {"one": reg}})], errors=[], warnings=[])
+            with patch.object(wc, "plugin_info", return_value={"sha256": sha, "build": "known"}):
+                wc.plugin_match(result, "f.dll")
+            self.assertEqual(len(result["errors"]), errors)
+        for bad in ("ammo.0=Pose\nammo.1=Pose\n", "ammo.bones=Wep_Extra4\nammo.0=Pose\nammo.2=Pose\n",
+                    "ammo.bones=Wep_Extra4\nammo.0=Pose\nammo.1=Missing\n"):
+            with self.assertRaises(ValueError):
+                wc.registration(message(bad))
+
     @staticmethod
     def graph():
         import base64

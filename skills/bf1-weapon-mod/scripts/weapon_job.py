@@ -24,6 +24,15 @@ ALLOWED = {"version", "title", "muzzle", "lods", "world_textures", "firing", "cl
            "unlock_count", "unlock_ammo", "map_count", "map_names", "actions", "reload"}
 
 
+def supported_builds(keys):
+    """Public plugin builds that can parse these registration fields."""
+    if any(k.startswith("ammo.") for k in keys):
+        return {"0.3-lab3 public"}
+    if "exempt" in keys:
+        return {"0.2beta public", "0.3-lab3 public"}
+    return {"0.2 public", "0.2beta public", "0.3-lab3 public"}
+
+
 def dump(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False)+"\n"
 
@@ -274,9 +283,8 @@ class Review:
     def run(self, level):
         result = evaluate(self.parts, route=self.p["route"], archive=self.archive, plugin=self.plugin)
         if ("public_base" in self.p["features"] and result["extensions"]
-                and result.get("plugin", {}).get("build") not in ({"0.2beta public"} if "exempt" in result["extensions"]
-                                                                   else {"0.2 public", "0.2beta public"})):
-            result["errors"].append("请用 --plugin 指定支持这些登记字段的公开版 DLL。exempt 需要 0.2beta，其他扩展可用 0.2 或 0.2beta。")
+                and result.get("plugin", {}).get("build") not in supported_builds(result["extensions"])):
+            result["errors"].append("请用 --plugin 指定支持这些登记字段的公开版 DLL。ammo 需要 0.3-lab3，exempt 需要 0.2beta 或更新，其他扩展可用 0.2 或更新。")
         # Inputs must be unchanged since the package scan. Receipts use the same digests.
         for (path, _), package in zip(self.parts, result["packages"]):
             if "package" in package and self.sha(path) != package["package"]["sha256"]:
@@ -380,7 +388,7 @@ def parser():
     form_cmd = commands.add_parser("form", help="编辑目标后生成另一份空白表，保留旧表")
     seal = commands.add_parser("seal", help="登记表中已填写的实际证据")
     check = commands.add_parser("check", help="读回成品和证据，定位下一项")
-    plugin = commands.add_parser("plugin", help="只读核对前置哈希，识别 0.2beta、0.2、0.1beta 和旧测试构建")
+    plugin = commands.add_parser("plugin", help="只读核对前置哈希，识别 0.3-lab3、0.2beta、0.2、0.1beta 和旧测试构建")
     plugin.add_argument("files", nargs="+", type=Path)
     for sub in (init, check, seal, form_cmd):
         sub.add_argument("dir", type=Path, help="独立的任务目录")

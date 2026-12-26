@@ -1,4 +1,4 @@
-# bf1 weapon base · 0.2beta
+# bf1 weapon base · 0.3-lab3
 
 [返回项目首页](../../README.md) · [下载与安装](../../README.md#玩家安装) · [武器包登记格式](REGISTRATION.md) · [更新记录](CHANGELOG.md)
 
@@ -6,20 +6,19 @@
 
 | 输入 | 插件行为 |
 | --- | --- |
-| 地图和前端的动作登记 | 为各武器追加独立动画入口，在 32 张地图及前端合并可用片段。可按剩余弹数、开镜、奔跑等状态选动作。 |
+| 地图和前端的动作登记 | 为各武器追加独立动画入口，在 32 张地图及前端合并可用片段。可按剩余弹数、开镜、奔跑等状态选动作，也可让零件随余弹保持姿势。 |
 | 装备、库存和菜单登记 | 按武器键排序，将新增项目合并到共用表。 |
 | 本地化 | 通过 Frosty 本地化插件处理 13 种语言的名称与说明。 |
 
 ## 升级
 
-从 0.2 或 0.1beta 升级时，关闭游戏和 Frosty，用新 DLL 覆盖 `Plugins` 里的旧文件，再重新应用。武器包不用更换。
+从 0.2beta 或更早的版本升级时，关闭游戏和 Frosty，用新 DLL 覆盖 `Plugins` 里的旧文件，再重新应用。武器包不用更换。
 
-从 Weapon Link 升级时，先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.2beta`，重新应用现有武器包。DLL 应直接放入插件目录，**Add Mod(s)** 只用于导入武器包。
+从 Weapon Link 升级时，先关闭游戏和 Frosty，把旧的 `BF1WeaponLink.dll` 移出 `Plugins`，再放入 `BF1WeaponBase.dll`。保留 `FsLocalizationPlugin.dll`。启动后在 **Installed Plugins** 核对 `bf1 weapon base`、`cainiao524` 和 `0.3-lab3`，重新应用现有武器包。DLL 应直接放入插件目录，**Add Mod(s)** 只用于导入武器包。
 
 ## 冲突与回退
 
-- 使用 `exempt=Knife` 的包需要 0.2beta。0.2 已不提供下载，只能用自己保留的旧 DLL 回退，回退前请先停用这些包。
-
+- 使用 `ammo.` 的包需要 0.3-lab3，使用 `exempt=Knife` 的包需要 0.2beta 或更新。换回旧版 DLL 前先停用这些包，否则合并会报未知字段。
 - 新旧插件会争用同一组处理器，插件目录中只能保留一份。
 - 直接覆盖整份 `*_win32_antstate`、`Persistence/Inventory/Inventory`、`UI/MetaData/UIWeaponMetaData`、兵种清单或武器网络登记表的其他 Mod 可能造成冲突。逐个停用冲突包并重新应用。
 - 用了 0.2 新字段的武器包不能搭配 0.1beta，合并会报未知字段。回退前先停用这些包。
@@ -27,11 +26,11 @@
 
 ## 验证范围
 
-0.2beta 保留 0.2 的三个处理器和动作选择功能，并支持近战武器的排除条件。Windows 数字文件版本为 `0.2.0.1`，本次发布 DLL 的 SHA-256 为 `5f7e40930ee480f4d7e9db8248e19824980a6239b9239b5f4f86fbf45add20c7`。
+Windows 数字文件版本为 `0.3.0.3`，DLL 的 SHA-256 为 `8ab0e1791b809b566478ca8bbd1cfa1c481bf3d0902ad6e8ea9f68bdc3db0d8b`。用仓库源码重新编译，除编译时间和模块编号外逐字节相同。自己编译的 DLL 哈希一定不同，这是正常的。
 
-- 隔离合并 11 个包，整组检查通过。逐包检查当时只做了短刀和五发莫辛。安装后补查全部 11 个包，10 个通过。一个人物包有 19 处贴图索引缺失，都在单人战役分包，更新前后相同，战役未实测。短刀读回 148 张菜单等共用表、32 张地图和前端，逐图核对 4 条排除条件与缓存。
-- 格式 5 的步枪已核对 33 份动画库中的 25 个片段和武器晃动遮罩。
-- 本次公开 DLL 尚待实机验证。请分别测试拔刀、快速近战、命中、处决、游泳和其他玩家视角。
+- 隔离合并 13 个模组通过，其中 9 个武器包和 1 把短刀由本插件处理。
+- `ammo.` 图层在 32 张地图逐一读回，只对登记的那把枪生效。
+- 2026-12-26 起在用户的游戏里使用，武器能正常部署和开火。弹药屏幕随余弹变化还没有得到逐项确认。
 
 ## 编译与测试
 
@@ -52,5 +51,5 @@
 在仓库根目录执行以下命令，可将已编译的 DLL 与技能整理到一个新目录。脚本只生成本地文件，不上传。
 
 ```powershell
-python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.2beta
+python -B .\plugin\BF1WeaponBase\tools\package_release.py .\plugin\BF1WeaponBase\bin\BF1WeaponBase.dll .\dist\0.3-lab3
 ```

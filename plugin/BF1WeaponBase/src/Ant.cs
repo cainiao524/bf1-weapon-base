@@ -24,14 +24,29 @@ public sealed class AntEntry {
     }
     public bool Retimed(string clip){return Warps.ContainsKey(clip)||Tags.ContainsKey(clip);}
     public readonly Dictionary<string,string> Copies=new Dictionary<string,string>(); public readonly List<string[]> Picks=new List<string[]>();
+    public string[] AmmoBones;
+    public readonly SortedDictionary<int,string> Ammo=new SortedDictionary<int,string>();
     public static AntEntry Parse(byte[] raw){
         var e=new AntEntry(); int cut=Array.IndexOf(raw,(byte)0); // text, one zero byte, clips
         if(cut>=0){e.packed=raw.Skip(cut+1).ToArray();raw=raw.Take(cut).ToArray();}
         foreach(var line in Encoding.UTF8.GetString(raw).Split('\n')){
-            int i=line.IndexOf('='); if(i<0||line[0]=='#')continue;
+            int i=line.IndexOf('='); if(i<0||line[0]=='#'){
+                Bin.Need(!line.TrimStart().StartsWith("ammo.",StringComparison.Ordinal),"expected ammo.<count>=clip or ammo.bones=list");continue;}
             string k=line.Substring(0,i).Trim(), v=line.Substring(i+1).Trim();
             if(k=="name")e.Name=v; else if(k=="template")e.Template=v; else if(k=="preview")e.Preview=v; else if(k=="root")e.Root=Bin.Hex(v);
             else if(k.StartsWith("clip.")){var p=v.Split(',');e.Clips.Add(k.Substring(5),new KeyValuePair<byte[],int>(Bin.Hex(p[0]),p.Length>1?int.Parse(p[1]):0));}
+            else if(k=="ammo.bones"){
+                Bin.Need(e.AmmoBones==null,"duplicate ammo.bones");
+                e.AmmoBones=v.Split(',').Select(z=>z.Trim()).ToArray();
+                Bin.Need(e.AmmoBones.All(z=>z.StartsWith("Wep_",StringComparison.Ordinal)&&z!="Wep_Root")&&
+                    e.AmmoBones.Distinct().Count()==e.AmmoBones.Length,"ammo.bones needs distinct WeaponParts bones: "+v);
+            }
+            else if(k.StartsWith("ammo.")){
+                int count;
+                Bin.Need(int.TryParse(k.Substring(5),out count)&&count>=0&&count<=15&&k=="ammo."+count&&!e.Ammo.ContainsKey(count)
+                    &&v.Length>0,"invalid or duplicate "+k+" (expected ammo.0 through ammo.15)");
+                e.Ammo.Add(count,v);
+            }
             else if(k=="exempt"){Bin.Need(e.Exempt==null&&v.Length>0,"invalid exempt");e.Exempt=v;}
             else if(k=="class")e.Class=v;
             else if(k.StartsWith("mute."))e.Mute.Add(k.Substring(5)); // mute.<layer>/<slot>: this weapon gets no movement from that slot
@@ -50,6 +65,15 @@ public sealed class AntEntry {
         }
         Bin.Need(!string.IsNullOrEmpty(e.Name)&&(e.Native.ContainsKey("world")?string.IsNullOrEmpty(e.Template):!string.IsNullOrEmpty(e.Template))&&e.Root!=null&&e.Root.Length==16,"incomplete weapon registration");
         foreach(var x in e.Copies)Bin.Need(e.Clips.ContainsKey(x.Key),"copy."+x.Key+" has no clip."+x.Key);
+        if(e.Ammo.Count!=0||e.AmmoBones!=null){
+            Bin.Need(e.AmmoBones!=null&&e.Ammo.Count>=2&&e.Ammo.Keys.Last()==e.Ammo.Count-1,
+                e.Name+": ammo.bones and consecutive ammo.0 through ammo.N required (1 <= N <= 15)");
+            foreach(var pair in e.Ammo){
+                string label=pair.Value;
+                Bin.Need(e.Clips.ContainsKey(label)&&e.Clips[label].Key.Length==16&&e.Clips[label].Value==1,
+                    e.Name+": ammo."+pair.Key+" needs clip."+label+"=<16-byte key>,1");
+            }
+        }
         if(e.Preview==null)e.Preview=e.Template;
         return e;
     }
@@ -79,7 +103,7 @@ public sealed class Schema{
     public string Name(byte[] r){int o=Find(r,"__name"),n=(int)Bin.U(r,o),q=16+(int)Bin.U(r,o+12);return n<1?"":Encoding.ASCII.GetString(r,q,n-1);}
 }
 /// <summary>Adds weapons to a level's main ANT bank. Every stock record keeps its id and bytes; only the weapon enum and its selectors grow.</summary>
-public static class AntBank {
+public static partial class AntBank {
     const uint F=0x80002, ROOT=0x562f166c, ATTR=0x17061ca5, CHOOSE=0x0b2447bd, CTRL=0xc6094710, PLAYER=0x00030172, ENUM=0x29b176c, MEMBER=0x49fa6dbf, LOOP=0xf4bf21f0, LAYERS=0x3d544878;
     // Records that are referenced from animation nodes but never lead to a clip that belongs to one weapon.
     static readonly HashSet<uint> Stop=new HashSet<uint>{ROOT,ATTR,ENUM,MEMBER,0x122713f1,0x6339241e,0xb6669a18,0xc3ff937f,0xc1c51e53,0x73c6d935,0xbd0ef73c,0xe614683a,0x13fc15f6,0xf8ff03e3,0xf7754a75,0x5554e672,0x9ef0b474,0xc9955f48};
@@ -119,7 +143,7 @@ public static class AntBank {
         byte[] b=new byte[end+4+fix.Count*4];
         Buffer.BlockCopy(r,0,b,0,rel);
         if(n!=0)Buffer.BlockCopy(r,old,b,start,n*stride);
-        if(stride==16)P(b,tail,value);
+        if(stride==16||stride==4)P(b,tail,value);
         else{Need(stride==2&&value<=65535,"transition condition index");b[tail]=(byte)(value>>8);b[tail+1]=(byte)value;}
         P(b,f,(uint)n+1);P(b,f+4,(uint)n+1);P(b,f+12,(uint)(start-16));
         P(b,8,(uint)b.Length);P(b,12,(uint)end);P(b,end,(uint)fix.Count);
@@ -378,7 +402,7 @@ public static class AntBank {
             // The clips become records of this bank, the way stock weapons without a stream of their own work. Several controllers may play the same clip.
             var file=e.Records().ToDictionary(x=>Key(x,ClipId[U(x,36)]),new Bin.KeyEq());
             var handle0=new Dictionary<string,uint>(); foreach(var c in ctrls){string s=label0[c];if(handle0.ContainsKey(s))continue;byte[] clip;Need(file.TryGetValue(e.Clips[s].Key,out clip),"clip data missing: "+e.Name+"/"+s);byte[] other;if(!schema.Has(U(clip,36)))Need(e.Alt.TryGetValue(s,out other)&&file.TryGetValue(other,out clip)&&schema.Has(U(clip,36)),"this level cannot hold clip "+e.Name+"/"+s);uint id=next++;handle0[s]=id;late0.Add(Embed(clip,id,e.Name+"/"+s,keys));}
-            rep.Unused.AddRange(e.Clips.Keys.Where(x=>!handle0.ContainsKey(x)&&!e.Copies.ContainsKey(x))); keys.Add(e.Root,map0[root]);
+            rep.Unused.AddRange(e.Clips.Keys.Where(x=>!handle0.ContainsKey(x)&&!e.Copies.ContainsKey(x)&&!e.Ammo.ContainsValue(x))); keys.Add(e.Root,map0[root]);
             Action<uint,Dictionary<uint,uint>,Dictionary<uint,string>,Dictionary<uint,bool>,Dictionary<string,uint>,List<byte[]>> Emit=(old,map,label,touch,handle,late)=>{
                 var r=Rec(old); uint ty=U(r,36); int self=SelfField(ty), rel=(int)U(r,12); bool seen=false;
                 if(ty==ATTR){Need(U(r,72)==old,"attribute id");P(r,72,map[old]);P(r,104,mid);Name(r,48,"WL_"+e.Name);added.Add(r);return;}
@@ -468,6 +492,10 @@ public static class AntBank {
                 Need(rules>0&&cached>0,weapon.Name+": no exclusion rules for "+weapon.Exempt);
                 Need(end+(uint)added.Count==next,"exempt record ids");
             }
+        }
+        if(!frontend&&weapons.Any(x=>x.Ammo.Count>0)){
+            conditionLinks+=AddAmmo(weapons,columns,state,schema,Rec,Typ,end,keys,added,edits,reports);
+            next=end+(uint)added.Count;
         }
         int addBytes=added.Sum(x=>x.Length),grow=edits.Sum(x=>x.Value.Length-(int)Field(x.Key,8)),n=added.Count;
         int links=conditionLinks; foreach(var r in added){if(ClipId.ContainsKey(U(r,36))){links+=2;continue;}int e=(int)U(r,12);for(int o=48;o+4<=e;o+=4){uint v=U(r,o);if(v>=F&&v<next)links++;}}
