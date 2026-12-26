@@ -89,6 +89,7 @@ Copy-Item -LiteralPath '.\skills\bf1-weapon-mod' -Destination $target -Recurse
 | [自订菜单](skills/bf1-weapon-mod/references/menu.md) | 合并前端数据库、离线清单、人物兼容 |
 | [新增武器和前置](skills/bf1-weapon-mod/references/weapon-link.md) | bf1 weapon base、独立登记、K 弹切换与逐发装填 |
 | [AK-50 与 JAK-12](skills/bf1-weapon-mod/references/ak50-jak12.md) | 实测组合、世界模型、预览闪退、独立刺刀、弹鼓、冲刺与双枪限定 |
+| [从《绝地潜兵 2》移植](skills/bf1-weapon-mod/references/hd2-weapon.md) | 读取素材、材质还原、第一人称动作、腰射和开镜位置、爆炸弹 |
 | [第三人称枪声](skills/bf1-weapon-mod/references/third-person-audio.md) | 远端开火事件、立体声通路、距离层与实机验证 |
 | [locate_fbmods.py](skills/bf1-weapon-mod/scripts/locate_fbmods.py) | 只读列出现用包的输出和导入路径，核对清单顺序与 SHA-256 |
 | [生成、部署与排查](skills/bf1-weapon-mod/references/release.md) | 旧地图版与独立版、验证命令、故障定位、回退 |
